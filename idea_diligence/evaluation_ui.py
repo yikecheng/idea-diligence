@@ -229,7 +229,7 @@ def show_completed_comparison(result: dict) -> None:
             st.text(result["case"]["provenance"])
     st.table([
         {
-            "Output": output["label"],
+            "ID": output["label"],
             "Condition": CONDITIONS[output["condition"]],
             "New critical risk / 2": output["scores"]["new_risk"],
             "Source grounding / 2": output["scores"]["grounding"],
@@ -292,7 +292,7 @@ def _show_packaged_comparison() -> None:
         return
     with st.container(border=True):
         st.subheader("Completed internal comparison")
-        st.text(result["case"]["title"])
+        st.caption("Research reproduction triage · AI reviewer and founder proxy")
         show_completed_comparison(result)
         st.download_button(
             "Download internal comparison (JSON)", data=json.dumps(result, ensure_ascii=False, indent=2),

@@ -1,6 +1,6 @@
 # Idea Diligence final demo · 3:30
 
-Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home**. Confirm **Research Reproduction Triage** is visible. If the hosted build is still updating, run `python -m streamlit run streamlit_app.py` from the repository to record the same public-session workflow locally. Keep `idea_diligence/engine.py` open at `_validated_links`. Use a fresh session so the requested follow-up starts unsaved.
+Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home** before you start recording. If Streamlit says the app is asleep, click **Yes, get this app back up!** and wait for **Research Reproduction Triage**. If the hosted build is still updating, run `python -m streamlit run streamlit_app.py --server.address 127.0.0.1` from the repository to record the same public-session workflow locally. Keep `idea_diligence/engine.py` open at `_validated_links`. Use a fresh session so the requested follow-up starts unsaved.
 
 ## 0:00–0:25 · The problem
 
