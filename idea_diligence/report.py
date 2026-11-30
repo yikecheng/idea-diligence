@@ -4,6 +4,8 @@ from html import escape
 import re
 from urllib.parse import quote, urlsplit
 
+from .decision import OUTCOME_PROVENANCE_LABELS, count_rule_text, outcome_assessment
+
 
 BRIEF_FIELDS = (
     ("customer", "Target customer"),
@@ -67,14 +69,60 @@ def _mode(report: dict) -> str:
             "local": "Local evidence review"}.get(report["mode"], "Research")
 
 
-def _observed_metric(outcome: dict) -> str:
+def _recorded_metric(outcome: dict) -> str:
     participants = outcome.get("participants")
     qualifying = outcome.get("qualifying")
     if participants is None:
-        return "Awaiting participant counts"
+        return "Notes-based result" if outcome.get("status") == "completed" else "Counts pending"
     if qualifying is None:
         return f"{participants} participants recorded"
     return f"{qualifying} of {participants} met the metric"
+
+
+def _provenance(outcome: dict) -> str:
+    return OUTCOME_PROVENANCE_LABELS.get(outcome.get("provenance"), OUTCOME_PROVENANCE_LABELS[None])
+
+
+def _provenance_summary(workspace: dict) -> str:
+    records = [workspace.get("outcome"), *(record.get("outcome") for record in workspace.get("followups", []))]
+    labels = {_provenance(record) for record in records if record}
+    if not labels:
+        return "No experiment outcomes recorded."
+    return "Recorded outcomes · " + " · ".join(label for label in OUTCOME_PROVENANCE_LABELS.values() if label in labels)
+
+
+def _experiment_facts(plan: dict) -> list[tuple[str, str]]:
+    fields = [(label, plan[key]) for key, label in EXPERIMENT_FIELDS]
+    if rule := count_rule_text(plan):
+        fields.insert(4, ("Count rule", rule))
+    return fields
+
+
+def _outcome_line(outcome: dict) -> str:
+    return f"{_provenance(outcome)} · {outcome['status'].title()} · {_recorded_metric(outcome)}"
+
+
+def _source_audit(workspace: dict):
+    for event in reversed(workspace.get("activity", [])):
+        detail = event.get("detail", {})
+        kind = event.get("kind")
+        when = event.get("created_at", "")
+        reference = detail.get("assumption_id", "")
+        if detail.get("experiment_id") is not None:
+            reference += f" · Follow-up {detail['experiment_id']}"
+        if detail.get("source_id"):
+            reference += f" · {detail['source_id']}"
+        if kind == "founder_evidence":
+            yield f"{when} · {reference} · Founder excerpt added"
+        elif kind == "evidence_review":
+            verdict = _review_label(detail)
+            previous = REVIEW_LABELS.get(detail.get("previous_verdict"))
+            change = f"{previous} → {verdict}" if previous and previous != verdict else verdict
+            yield f"{when} · {reference} · Source review · {change}"
+        elif kind in ("experiment_outcome", "followup_outcome"):
+            decision = detail.get("decision", "undecided").title()
+            status = detail.get("status", "").title()
+            yield f"{when} · {reference} · {status} · {decision} · {_provenance(detail)}"
 
 
 def _review_label(review: dict) -> str:
@@ -87,7 +135,7 @@ def _markdown_source(source: dict) -> str:
         title = f"[{title}](<{url}>)"
     kind = escape_markdown(source["kind"].replace("_", " "))
     date = escape_markdown(source["retrieved_at"])
-    return f"{title} · {kind} · {date}"
+    return f"{escape_markdown(source['id'])} · {title} · {kind} · {date}"
 
 
 def _revision_rows(report: dict, workspace: dict):
@@ -110,6 +158,7 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
     brief = report["brief"]
     grouped, leads = _source_rows(report, workspace)
     lines = [f"# {plain(brief['title'])}", "", f"Idea Diligence memo · {_mode(report)} · {plain(report['status'].title())} run",
+             "", plain(_provenance_summary(workspace)),
              "", "## Idea brief", ""]
     for key, label in BRIEF_FIELDS:
         if brief.get(key):
@@ -145,14 +194,16 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
     lines += [f"## {experiment_label}", ""]
     if experiment:
         lines += [f"### {plain(experiment['title'])}", ""]
-        for key, label in EXPERIMENT_FIELDS:
-            lines.append(f"- **{label}** — {plain(experiment[key])}")
+        for label, value in _experiment_facts(experiment):
+            lines.append(f"- **{label}** — {plain(value)}")
     else:
         lines.append("Awaiting an experiment recommendation.")
     if outcome := workspace.get("outcome"):
         decision = plain(outcome["decision"].title())
         lines += ["", "## Founder decision", "",
-                  f"**{decision}** · {plain(outcome['status'].title())} · {plain(_observed_metric(outcome))}"]
+                  f"**{decision}** · {plain(_outcome_line(outcome))}"]
+        if assessment := outcome_assessment(experiment or {}, outcome):
+            lines += ["", plain(assessment)]
         if outcome.get("notes"):
             lines += ["", plain(outcome["notes"])]
     if followups := _followups(workspace):
@@ -160,10 +211,13 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
         for record in followups:
             plan = record["plan"]
             lines += ["", f"### {plain(plan['title'])}", "",
-                      *[f"- **{label}** — {plain(plan[key])}" for key, label in EXPERIMENT_FIELDS]]
+                      *[f"- **{label}** — {plain(value)}" for label, value in _experiment_facts(plan)]]
             if outcome := record["outcome"]:
-                lines += ["", f"**{plain(outcome['decision'].title())}** · {plain(outcome['status'].title())}"
-                          f" · {plain(_observed_metric(outcome))}", "", plain(outcome["notes"])]
+                lines += ["", f"**{plain(outcome['decision'].title())}** · {plain(_outcome_line(outcome))}"]
+                if assessment := outcome_assessment(plan, outcome):
+                    lines += ["", plain(assessment)]
+                if outcome.get("notes"):
+                    lines += ["", plain(outcome["notes"])]
     if rounds := workspace.get("rounds"):
         lines += ["", "## Follow-up search history", ""]
         for record in reversed(rounds):
@@ -173,6 +227,8 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
         lines += ["", "## Unlinked research leads", ""]
         for source in leads:
             lines += [_markdown_source(source), *[f"> {plain(line)}" for line in source["passage"].splitlines()], ""]
+    if audit := list(_source_audit(workspace)):
+        lines += ["", "## Source and decision audit", "", *[f"- {plain(item)}" for item in audit]]
     if report.get("warnings"):
         lines += ["", "## Limitations", "", *[f"- {plain(item)}" for item in report["warnings"]]]
     lines += ["", "## Run trace", ""]
@@ -190,7 +246,8 @@ def _html_source(source: dict) -> str:
         title = f'<a href="{_html(url)}" rel="noopener noreferrer">{title}</a>'
     kind = _html(source["kind"].replace("_", " ").title())
     date = _html(source["retrieved_at"])
-    return f'<blockquote>{_html(source["passage"])}</blockquote><p class="source">{title} · {kind} · {date}</p>'
+    return (f'<blockquote>{_html(source["passage"])}</blockquote>'
+            f'<p class="source">{_html(source["id"])} · {title} · {kind} · {date}</p>')
 
 
 def _html_evidence(grouped: dict, assumptions: list) -> str:
@@ -240,20 +297,29 @@ def _html_workspace(report: dict, workspace: dict) -> tuple[str, str]:
         cards = []
         for record in followups:
             plan = record["plan"]
-            fields = "".join(f'<div><dt>{label}</dt><dd>{_html(plan[key])}</dd></div>'
-                             for key, label in EXPERIMENT_FIELDS)
+            fields = "".join(f'<div><dt>{label}</dt><dd>{_html(value)}</dd></div>'
+                             for label, value in _experiment_facts(plan))
             result = ""
             if outcome := record["outcome"]:
                 result = (f'<p><strong>{_html(outcome["decision"].title())}</strong> · '
-                          f'{_html(outcome["status"].title())} · {_html(_observed_metric(outcome))}</p>'
-                          f'<p class="notes">{_html(outcome["notes"])}</p>')
+                          f'{_html(_outcome_line(outcome))}</p>{_html_outcome_detail(plan, outcome)}')
             cards.append(f'<article class="risk"><h3>{_html(plan["title"])}</h3><dl class="facts">{fields}</dl>{result}</article>')
         sections.append('<section><h2>Follow-up experiments</h2>' + "".join(cards) + '</section>')
     if rounds := workspace.get("rounds"):
         items = "".join(f'<li>{_html(row["query"])} · {row["result_count"]} results · {row["added_count"]} new'
                         f' · {_html(row["created_at"])}</li>' for row in reversed(rounds))
         sections.append(f'<section><h2>Follow-up search history</h2><ul>{items}</ul></section>')
+    if audit := list(_source_audit(workspace)):
+        items = "".join(f"<li>{_html(item)}</li>" for item in audit)
+        sections.append(f'<section><h2>Source and decision audit</h2><ul>{items}</ul></section>')
     return focus, "".join(sections)
+
+
+def _html_outcome_detail(plan: dict, outcome: dict) -> str:
+    assessment = outcome_assessment(plan, outcome)
+    assessment_html = f'<p class="muted">{_html(assessment)}</p>' if assessment else ""
+    notes = f'<p class="notes">{_html(outcome["notes"])}</p>' if outcome.get("notes") else ""
+    return assessment_html + notes
 
 
 def render_html(report: dict, workspace: dict | None = None) -> str:
@@ -273,16 +339,15 @@ def render_html(report: dict, workspace: dict | None = None) -> str:
         focus_row = next((row for row in assumptions if row["id"] == experiment["assumption_id"]), None)
         if focus_row:
             focus = f'<p class="focus"><strong>Belief being tested</strong> · {_html(focus_row["statement"])}</p>'
-        fields = "".join(f'<div><dt>{label}</dt><dd>{_html(experiment[key])}</dd></div>'
-                         for key, label in EXPERIMENT_FIELDS)
+        fields = "".join(f'<div><dt>{label}</dt><dd>{_html(value)}</dd></div>'
+                         for label, value in _experiment_facts(experiment))
         test_html = f'<h3>{_html(experiment["title"])}</h3>{focus}<dl class="facts">{fields}</dl>'
     outcome_html = ""
     if outcome:
-        notes = f'<p class="notes">{_html(outcome["notes"])}</p>' if outcome.get("notes") else ""
         outcome_html = (
             '<section class="decision"><h2>Founder decision</h2>'
             f'<h3>{_html(outcome["decision"].title())}</h3>'
-            f'<p>{_html(outcome["status"].title())} · {_html(_observed_metric(outcome))}</p>{notes}</section>'
+            f'<p>{_html(_outcome_line(outcome))}</p>{_html_outcome_detail(experiment or {}, outcome)}</section>'
         )
     leads_html = ""
     if leads:
@@ -315,7 +380,8 @@ def render_html(report: dict, workspace: dict | None = None) -> str:
 <body><main>
 <header><p class="brand">Idea Diligence <span>Founder memo</span></p>
 <h1>{_html(brief['title'])}</h1>
-<p class="run">{_mode(report)} · {_html(report['status'].title())} research run</p></header>
+<p class="run">{_mode(report)} · {_html(report['status'].title())} research run</p>
+<p class="run">{_html(_provenance_summary(workspace))}</p></header>
 <section><h2>Idea brief</h2><dl class="facts">{brief_html}</dl></section>
 {current_focus}
 {outcome_html}

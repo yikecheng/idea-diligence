@@ -163,7 +163,13 @@ def model_json(
     return parsed
 
 
-def search_web(config: ProviderConfig, query: str, timeout: float) -> list[dict[str, Any]]:
+@dataclass(frozen=True)
+class SearchResponse:
+    rows: list[dict[str, Any]]
+    credits: int | None = None
+
+
+def search_web(config: ProviderConfig, query: str, timeout: float) -> SearchResponse:
     data = _json_bytes({
         "query": query,
         "search_depth": "basic",
@@ -173,6 +179,7 @@ def search_web(config: ProviderConfig, query: str, timeout: float) -> list[dict[
         "include_raw_content": "markdown",
         "include_answer": False,
         "include_images": False,
+        "include_usage": True,
         "safe_search": True,
     })
     result = _post("Tavily search", "https://api.tavily.com/search", config.search_key,
@@ -180,4 +187,8 @@ def search_web(config: ProviderConfig, query: str, timeout: float) -> list[dict[
     matches = result.get("results")
     if not isinstance(matches, list):
         raise ProviderError("Tavily returned an invalid result list.")
-    return [match for match in matches[:SEARCH_RESULTS] if isinstance(match, dict)]
+    usage = result.get("usage")
+    credits = usage.get("credits") if isinstance(usage, dict) else None
+    if type(credits) is not int or credits < 0:
+        credits = None
+    return SearchResponse([match for match in matches[:SEARCH_RESULTS] if isinstance(match, dict)], credits)

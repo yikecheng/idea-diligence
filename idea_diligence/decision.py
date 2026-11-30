@@ -3,6 +3,47 @@
 EVIDENCE_VERDICTS = ("accept", "question", "exclude")
 OUTCOME_STATUSES = ("planned", "running", "completed")
 OUTCOME_DECISIONS = ("undecided", "continue", "revise", "stop")
+OUTCOME_PROVENANCE_LABELS = {
+    None: "Provenance not recorded",
+    "observed": "Observed in a real test",
+    "simulated": "Simulated example",
+}
+
+
+def clean_count_rule(raw: object) -> dict[str, int] | None:
+    """Keep an explicitly entered count rule distinct from free-form threshold text."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError("Enter both minimum counts for the decision rule.")
+    observed = raw.get("minimum_observations")
+    qualifying = raw.get("minimum_qualifying")
+    if type(observed) is not int or type(qualifying) is not int or not 1 <= qualifying <= observed <= 1_000_000:
+        raise ValueError("Use whole-number minimums from 1 to 1,000,000. The qualifying minimum cannot exceed the observation minimum.")
+    return {"minimum_observations": observed, "minimum_qualifying": qualifying}
+
+
+def count_rule_text(plan: dict) -> str | None:
+    if rule := plan.get("count_rule"):
+        return (f"At least {rule['minimum_qualifying']:,} qualifying outcomes after at least "
+                f"{rule['minimum_observations']:,} total observations.")
+    return None
+
+
+def outcome_assessment(plan: dict, outcome: dict) -> str | None:
+    """Compare completed counts with a declared rule without making a founder decision."""
+    rule = plan.get("count_rule")
+    if not rule or outcome.get("status") != "completed":
+        return None
+    observed = outcome.get("participants")
+    qualifying = outcome.get("qualifying")
+    if observed is None or qualifying is None:
+        return "Threshold comparison needs recorded counts."
+    if observed < rule["minimum_observations"]:
+        return (f"Insufficient observations · {observed:,} recorded, "
+                f"{rule['minimum_observations']:,} required.")
+    comparison = "Met the count threshold" if qualifying >= rule["minimum_qualifying"] else "Did not meet the count threshold"
+    return f"{comparison} · {qualifying:,} qualifying, {rule['minimum_qualifying']:,} required."
 
 
 def _status(stances: set[str]) -> str:

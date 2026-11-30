@@ -76,6 +76,7 @@ def search_response():
         "query": "makerspace shop management waiting list alerts",
         "response_time": 0.07,
         "request_id": "search-test",
+        "usage": {"credits": 1},
         "results": [
             {
                 "title": "Station availability alerts",
@@ -144,6 +145,8 @@ def test_live_pipeline_uses_expected_provider_payload_and_scopes_evidence(monkey
     assert report["status"] == "complete"
     assert report["usage"]["model_calls"] == 2
     assert report["usage"]["search_calls"] == 5
+    assert report["usage"]["tavily_credits_reported"] == 5
+    assert report["usage"]["tavily_credit_responses"] == 5
     assert report["usage"]["input_tokens"] == 540
     assert report["usage"]["output_tokens"] == 82
     assert report["usage"]["estimated_model_cost_usd"] == pytest.approx(0.000774)
@@ -188,6 +191,7 @@ def test_live_pipeline_uses_expected_provider_payload_and_scopes_evidence(monkey
             "include_raw_content": "markdown",
             "include_answer": False,
             "include_images": False,
+            "include_usage": True,
             "safe_search": True,
         }
 
@@ -203,6 +207,9 @@ def test_partial_search_preserves_other_results_and_sanitizes_provider_error(mon
 
     assert report["status"] == "partial"
     assert len(report["sources"]) == 2
+    assert report["usage"]["search_calls"] == 5
+    assert report["usage"]["tavily_credits_reported"] == 4
+    assert report["usage"]["tavily_credit_responses"] == 4
     assert report["experiment"] == EXPERIMENT
     assert any("Search for A3 did not complete. Tavily search returned HTTP 429." == warning
                for warning in report["warnings"])

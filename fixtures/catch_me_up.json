@@ -129,6 +129,7 @@
     "metric": "Number of participants who independently request and listen to at least half of a second briefing within seven days of their first.",
     "threshold": "Continue testing this audience if at least 4 of 8 participants qualify. Below 4, interview the non-returners before investing in automation.",
     "time": "7 days of observation after onboarding",
-    "cost": "$0 in paid software for a manual pilot, excluding staff time and any participant incentives"
+    "cost": "$0 in paid software for a manual pilot, excluding staff time and any participant incentives",
+    "count_rule": {"minimum_observations": 8, "minimum_qualifying": 4}
   }
 }

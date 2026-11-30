@@ -99,7 +99,8 @@ def run_case(fixture: dict, case: Scenario) -> dict:
         patch.object(providers.ProviderConfig, "from_env", return_value=config),
         patch.object(providers, "_post", side_effect=AssertionError("Network call during offline benchmark")),
         patch.object(engine, "model_json", side_effect=model_response),
-        patch.object(engine, "search_web", side_effect=lambda _config, query, _timeout: search_rows[query]),
+        patch.object(engine, "search_web",
+                     side_effect=lambda _config, query, _timeout: providers.SearchResponse(search_rows[query])),
     ):
         return engine.run_analysis(fixture["brief"], "live", allow_external=True)
 

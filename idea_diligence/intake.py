@@ -117,6 +117,14 @@ def experiment_form_fields(prefix: str, assumption_ids: list[str], suggested: st
     for field, label, limit in EXPERIMENT_FIELDS:
         widget = st.text_area if field in {"procedure", "threshold"} else st.text_input
         experiment[field] = widget(label, max_chars=limit, key=f"{prefix}:test-{field}")
+    st.caption("Optional count rule. Set both numbers to have the app compare completed results with your target.")
+    observed_col, qualifying_col = st.columns(2)
+    observed = observed_col.number_input("Minimum observations", min_value=1, max_value=1_000_000,
+                                         value=None, step=1, key=f"{prefix}:minimum-observations")
+    qualifying = qualifying_col.number_input("Minimum meeting the criterion", min_value=1, max_value=1_000_000,
+                                             value=None, step=1, key=f"{prefix}:minimum-qualifying")
+    if observed is not None or qualifying is not None:
+        experiment["count_rule"] = {"minimum_observations": observed, "minimum_qualifying": qualifying}
     return experiment
 
 
@@ -146,7 +154,7 @@ def local_workspace(on_report) -> None:
 def idea_intake(on_report, on_live, *, visitor_demo: bool = False) -> None:
     st.title("Research an idea")
     if visitor_demo:
-        st.caption("Enter a public or fictional idea for this browser session.")
+        st.caption("Use a public or fictional idea. Download the memo to keep the work after this browser session.")
         local_workspace(on_report)
         return
     mode = st.radio("Research mode", ("Local evidence review", "AI research"), horizontal=True)

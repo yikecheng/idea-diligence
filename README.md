@@ -4,7 +4,7 @@ Idea Diligence helps early-stage founders and product teams decide what to test 
 
 MIT 1.125 Agentic Engineering · Fall 2026 · EK (Yike) Cheng · Founder workspace
 
-[Open the live website](https://idea-diligence.streamlit.app/) · [Midpoint video walkthrough](MIDPOINT_WALKTHROUGH.md)
+[Open the live website](https://idea-diligence.streamlit.app/) · [Final demo walkthrough](FINAL_DEMO.md)
 
 ## Try it
 
@@ -17,14 +17,14 @@ python -m pip install -r requirements.txt
 streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open the local URL printed by Streamlit. From **Workspace home**, choose **Catch Me Up on Anything** or **Return Deadline Assistant**. These examples replay curated public excerpts with zero provider requests.
+Open the local URL printed by Streamlit. From **Workspace home**, choose **Research Reproduction Triage** for the final walkthrough. Open **Evidence** to inspect the source links, then **Experiment** to compare the original proposal with the revised six-person test. The audio briefing and return deadline cases are also available. These examples replay curated public excerpts without provider requests.
 
 The public deployment entry point is `streamlit_app.py`. It keeps analyses and evaluation records in a separate temporary SQLite workspace for each browser session. Visitors can use the curated cases and public discussion search without API credentials. Download a memo or comparison result before leaving the session. The local entry point, `app.py`, supports persistent saved analyses and optional credentialed research.
 
 1. **Overview** ranks the assumptions and highlights the current unresolved priority. Record a score change and why it matters.
 2. **Research** saves public discussion searches and lets you attach a source excerpt to a specific assumption.
 3. **Evidence** shows source passages and lets you accept, question, or exclude a link. A founder-supplied excerpt contributes context, and your proposed interpretation stays visible.
-4. **Experiment** records a measurable test, observations, and a decision to continue, revise, or stop. Plan a follow-up test when your priority changes and revisit earlier tests at any time.
+4. **Experiment** records a measurable test, the provenance of each result, and a decision to continue, revise, or stop. The app can compare completed counts against a preregistered minimum when both numbers were declared. Earlier plans and outcomes remain available when you add follow-ups.
 5. **Run trace** records the initial analysis and subsequent changes. **Overview** exports a decision memo with the risk revisions, sources, and test history. Open the HTML memo in a browser to print or save it as PDF.
 
 Analyses and study records are stored in SQLite on this device. Earlier midpoint databases gain the additional tables when they open.
@@ -49,9 +49,13 @@ Product documentation can establish that a competing feature exists. Customer in
 
 ## Evaluate a class idea
 
-Open **Evaluation Lab** from the sidebar. Register an idea and freeze the founder’s known alternatives, beliefs, planned test, and matched research conditions. Run the three methods outside the lab, remove identifying tool names, and paste the outputs. Each reviewer scores the shuffled outputs against the same rubric. The founder records novelty and preference separately. Once all registered reviews and founder feedback are in, the lab reveals the methods and exports the complete case as JSON.
+Open **Evaluation Lab** and choose **Show completed internal comparison** to see one masked comparison carried through from the starting test to a revised action. The case was inspired by the public ReproScout project. A model gave the reviewer assessment and a separate model played the founder. This supplies no classmate feedback or participant outcomes. [Read the complete comparison](evidence/repro_comparison.json)
 
-To collect independent judgments, share only the shuffled packet with the reviewer and collect it before revealing the method labels. The lab is a local study organizer. It relies on the organizer for matched research effort, masking, and reviewer independence.
+For a participant comparison, freeze the founder’s biggest uncertainty and the test they would run today. Run the three methods within the frozen budget, remove recognizable method names, and paste the outputs. Share the **Download masked review packet** export with the reviewer and founder. Record whether the test would answer the original question, what action the founder would now take, and which output they preferred. The lab reveals the conditions once the submissions are complete. [One-case protocol](docs/ONE_CASE_PROTOCOL.md)
+
+## Capture a live research run
+
+With both API keys loaded locally, run `python -m scripts.live_audit run --case repro-triage --allow-external`. This sends the checked-in public brief to the configured providers. It saves a private local run artifact and a source-review queue under `.local/live-audit/`. The audit records the trace, failures, attempts, provider-reported model tokens and Tavily credits, and an estimated model cost when available. Review the linked passages and inferences using the commands printed in the queue. See the [validation record](VALIDATION.md) for which workflows were exercised.
 
 ## Reproduce and inspect
 

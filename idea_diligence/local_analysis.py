@@ -5,6 +5,7 @@ from datetime import date, datetime, timezone
 from time import monotonic
 from urllib.parse import urlsplit
 
+from .decision import clean_count_rule
 from .engine import (
     CATEGORIES,
     EXPERIMENT_FIELDS,
@@ -153,7 +154,10 @@ def _founder_experiment(raw, ranked: list[dict]) -> dict | None:
               "threshold": "decision threshold", "time": "time estimate", "cost": "cost estimate"}
     values = {key: _value(raw.get(key, ""), labels[key].capitalize(), size)
               for key, size in EXPERIMENT_FIELDS.items()}
-    return {"assumption_id": target, **values}
+    plan = {"assumption_id": target, **values}
+    if count_rule := clean_count_rule(raw.get("count_rule")):
+        plan["count_rule"] = count_rule
+    return plan
 
 
 def build_local_analysis(

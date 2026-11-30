@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from idea_diligence.engine import list_demo_cases, load_demo_brief, run_analysis
-from idea_diligence.providers import ProviderError
+from idea_diligence.providers import ProviderError, SearchResponse
 
 
 def model_plan(demo):
@@ -119,7 +119,7 @@ class LiveGuardrailTests(unittest.TestCase):
         self.demo["assumptions"].sort(key=lambda assumption: assumption["id"])
         with patch("idea_diligence.engine.model_json", side_effect=fake_model), patch(
             "idea_diligence.engine.search_web",
-            return_value=[
+            return_value=SearchResponse([
                 {
                     "title": "Public example", "url": "https://example.com/example",
                     "content": verified_text, "raw_content": f"Product description\n\n{verified_text}",
@@ -128,7 +128,7 @@ class LiveGuardrailTests(unittest.TestCase):
                     "title": "Unconfirmed example", "url": "https://example.org/listing",
                     "content": unverified_text, "raw_content": "A different page.",
                 },
-            ],
+            ]),
         ) as search:
             result = run_analysis(self.brief, mode="live", allow_external=True)
         self.assertEqual(result["mode"], "live")
@@ -158,10 +158,10 @@ class LiveGuardrailTests(unittest.TestCase):
             "experiment": self.demo["experiment"],
         }
         with patch("idea_diligence.engine.model_json", side_effect=[plan, assessment]), patch(
-            "idea_diligence.engine.search_web", return_value=[{
+            "idea_diligence.engine.search_web", return_value=SearchResponse([{
                 "title": "Existing audio product", "url": "https://example.com/audio",
                 "content": evidence, "raw_content": evidence,
-            }],
+            }]),
         ):
             result = run_analysis(self.brief, mode="live", allow_external=True)
 

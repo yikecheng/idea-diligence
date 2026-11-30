@@ -7,7 +7,10 @@ from urllib.parse import urlsplit
 
 import streamlit as st
 
-from idea_diligence.decision import EVIDENCE_VERDICTS, OUTCOME_DECISIONS, OUTCOME_STATUSES
+from idea_diligence.decision import (
+    EVIDENCE_VERDICTS, OUTCOME_DECISIONS, OUTCOME_PROVENANCE_LABELS, OUTCOME_STATUSES,
+    count_rule_text, outcome_assessment,
+)
 from idea_diligence.engine import list_demo_cases, load_demo_brief, run_analysis
 from idea_diligence.evaluation_ui import show_evaluation
 from idea_diligence.intake import experiment_form_fields, idea_intake
@@ -112,8 +115,10 @@ def home() -> None:
         </div>
         <div class="id-glyph" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       </div>""")
+    if is_visitor_demo():
+        st.info("Public demo. Your workspace is temporary. Download a decision memo or evaluation results before closing or refreshing the page.")
     st.markdown("## Explore a case")
-    st.caption("Use a curated brief and public source excerpts. Each sample runs locally without credentials.")
+    st.caption("Replay a prepared brief with real public excerpts. Each example runs without API keys.")
     demos = list_demo_cases()
     for index, (column, case) in enumerate(zip(st.columns(len(demos), gap="medium"), demos)):
         with column, st.container(border=True):
@@ -201,6 +206,8 @@ def show_overview(report: dict, assumptions: list[dict], workspace: dict, run_id
             if report["brief"].get("known"):
                 st.markdown("**What we know**")
                 st.markdown(plain(report["brief"]["known"]))
+        if is_visitor_demo():
+            st.caption("Download a copy to keep your evidence and decisions after this session.")
         st.download_button("Download decision memo", render_html(report, workspace),
                            "idea-diligence-memo.html", "text/html", on_click="ignore", width="stretch")
         st.download_button("Download Markdown", render_markdown(report, workspace),
@@ -217,9 +224,9 @@ def source_passage(source: dict) -> None:
         st.link_button("Open original source", source["url"])
 
 
-def save_and_refresh(operation, *args) -> None:
+def save_and_refresh(operation, *args, **kwargs) -> None:
     try:
-        operation(*args)
+        operation(*args, **kwargs)
     except ValueError as error:
         st.error(str(error))
     except (sqlite3.Error, OSError):
@@ -300,16 +307,28 @@ def show_test_and_outcome(exp: dict, outcome: dict, run_id: int | None, experime
                              ("Decision threshold", "threshold")):
             st.markdown(f"**{label}**")
             st.markdown(plain(exp[field]))
+        if rule := count_rule_text(exp):
+            st.caption(rule)
         st.caption(f"Time · {exp['time']}  |  Estimated cost · {exp['cost']}")
     with right, st.container(border=True):
         st.markdown("### Record the outcome")
-        st.caption("Enter real observations after running the test. Your decision is saved separately from the research.")
+        st.caption("Run the test outside Idea Diligence. Record your observations and your decision here.")
+        if outcome:
+            st.markdown(f"**{OUTCOME_PROVENANCE_LABELS[outcome.get('provenance')]}**")
+            if assessment := outcome_assessment(exp, outcome):
+                st.caption(assessment)
         if run_id is None:
             st.info("Save the analysis before recording outcomes.")
             return
         with st.form(f"outcome-{run_id}-{experiment_id}"):
             status = st.selectbox("Test status", OUTCOME_STATUSES, format_func=str.title,
                                   index=OUTCOME_STATUSES.index(outcome.get("status", "planned")))
+            provenance_options = (None, "observed", "simulated")
+            provenance = st.selectbox(
+                "Outcome provenance", provenance_options,
+                index=provenance_options.index(outcome.get("provenance")),
+                format_func=lambda value: OUTCOME_PROVENANCE_LABELS[value] if value else "Choose how results were obtained",
+            )
             a, b = st.columns(2)
             with a:
                 observed = st.number_input("Total observed", min_value=0, max_value=1_000_000,
@@ -321,10 +340,15 @@ def show_test_and_outcome(exp: dict, outcome: dict, run_id: int | None, experime
             decision = st.selectbox("Founder decision", OUTCOME_DECISIONS, format_func=DECISION.get,
                                     index=OUTCOME_DECISIONS.index(outcome.get("decision", "undecided")))
             if st.form_submit_button("Save experiment outcome", type="primary"):
-                if experiment_id is None:
-                    save_and_refresh(save_experiment_outcome, run_id, status, observed, qualifying, notes, decision)
+                if provenance is None and (status == "completed" or observed is not None
+                                           or qualifying is not None or notes.strip() or decision != "undecided"):
+                    st.error("Label these results as observed or simulated before saving.")
+                elif experiment_id is None:
+                    save_and_refresh(save_experiment_outcome, run_id, status, observed, qualifying, notes, decision,
+                                     provenance=provenance)
                 else:
-                    save_and_refresh(save_followup_outcome, run_id, experiment_id, status, observed, qualifying, notes, decision)
+                    save_and_refresh(save_followup_outcome, run_id, experiment_id, status, observed, qualifying, notes,
+                                     decision, provenance=provenance)
 
 
 def show_experiment(report: dict, workspace: dict, run_id: int | None) -> None:
@@ -358,6 +382,14 @@ def show_experiment(report: dict, workspace: dict, run_id: int | None) -> None:
     record = followups[selected] if selected else {"plan": original, "outcome": workspace.get("outcome")}
     show_test_and_outcome(record["plan"], record["outcome"] or {}, run_id, selected or None)
     if run_id is not None and ids:
+        revised = report.get("comparison_followup")
+        if revised and not any(row["plan"]["title"] == revised["title"] for row in followups.values()):
+            with st.expander("Revised test from the internal comparison"):
+                st.markdown(f"**{plain(revised['title'])}**")
+                st.caption("The masked rehearsal favoured a narrower pilot. Keep the original test and add this revision as a follow-up.")
+                st.markdown(plain(revised["procedure"]))
+                if st.button("Save the revised six-person test", key=f"review-followup-{run_id}"):
+                    save_and_refresh(save_followup_experiment, run_id, revised)
         with st.expander("Plan a follow-up test"):
             st.caption("Save a new procedure and threshold. You can return to view any earlier plan and outcome.")
             with st.form(f"followup-{run_id}"):
@@ -378,6 +410,9 @@ def show_trace(report: dict, workspace: dict) -> None:
         st.caption(f'{usage["model"]} · {usage["input_tokens"]:,} input tokens · {usage["output_tokens"]:,} output tokens')
     if (cost := usage.get("estimated_model_cost_usd")) is not None:
         st.caption(f"Estimated model cost · ${cost:.4f} USD, excluding search")
+    if (credits := usage.get("tavily_credits_reported")) is not None:
+        st.caption(f'Tavily reported {credits} API credits across {usage["tavily_credit_responses"]}'
+                   f' of {usage["search_calls"]} attempted searches.')
     for event in report["trace"]:
         st.markdown(f"**{plain(event['stage'])}** · {plain(event['detail'])}")
     for warning in report["warnings"]:
@@ -391,7 +426,9 @@ def show_trace(report: dict, workspace: dict) -> None:
         for review in workspace["reviews"]:
             st.caption(f'{review["assumption_id"]} · {review["source_id"]} · {REVIEW[review["verdict"]]} · {review["updated_at"]}')
         if outcome := workspace["outcome"]:
-            st.caption(f'{outcome["assumption_id"]} · {outcome["status"].title()} · {DECISION[outcome["decision"]]} · {outcome["updated_at"]}')
+            provenance = OUTCOME_PROVENANCE_LABELS[outcome.get("provenance")]
+            st.caption(f'{outcome["assumption_id"]} · {outcome["status"].title()} · {DECISION[outcome["decision"]]}'
+                       f' · {provenance} · {outcome["updated_at"]}')
     if workspace["priority_updates"]:
         st.markdown("**Risk revisions**")
         previous = {row["id"]: row["risk"] for row in report["assumptions"]}
@@ -418,6 +455,8 @@ def show_trace(report: dict, workspace: dict) -> None:
                     suffix += f' · Test {detail["experiment_id"]}'
                 if detail.get("decision"):
                     suffix += f' · {DECISION[detail["decision"]]}'
+                if "provenance" in detail:
+                    suffix += f' · {OUTCOME_PROVENANCE_LABELS[detail["provenance"]]}'
                 st.caption(f'{event["created_at"]} · {label} · {ref}{suffix}')
 
 

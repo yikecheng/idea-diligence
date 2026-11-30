@@ -12,6 +12,7 @@ from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from .decision import clean_count_rule
 from .providers import (
     DEFAULT_MODEL,
     OPENAI_BASE,
@@ -31,6 +32,10 @@ DEMO_CASES = {
     "return-window": (
         "return_window.json", "Return Deadline Assistant",
         "Do shoppers value source-linked return guidance when seller, delivery and membership change the deadline?",
+    ),
+    "repro-triage": (
+        "repro_triage.json", "Research Reproduction Triage",
+        "Can a source-linked failure report help a graduate researcher choose a better next step?",
     ),
 }
 MAX_ASSUMPTIONS = 5
@@ -98,7 +103,9 @@ include both supports and challenges or include neither. Select the first unreso
 When every assumption has only one directional stance, select the first assumption in the supplied order.
 Then propose one small experiment for the chosen assumption. Give specific participants or inputs, steps, one observable
 metric, numeric decision threshold with follow-up, duration and estimated cost. Choose a practical test that can run
-in about a week. Never claim it ran or prove the idea will work. Keep the procedure under 600 characters."""
+in about a week and respects any recruiting or time limit in the brief. A comparative claim needs a baseline with the
+same inputs, a defined timing window when applicable, and an explicit next action for results below the threshold.
+Keep the procedure under 600 characters. Describe only the proposed test."""
 
 
 def live_available() -> bool:
@@ -303,7 +310,7 @@ def _experiment_target(assumptions: list[dict[str, Any]]) -> str:
     return assumptions[0]["id"]
 
 
-def _validated_experiment(raw: Any, target: str) -> dict[str, str] | None:
+def _validated_experiment(raw: Any, target: str) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or raw.get("assumption_id") != target:
         return None
     fields = {}
@@ -314,7 +321,14 @@ def _validated_experiment(raw: Any, target: str) -> dict[str, str] | None:
         fields[key] = value.strip()
     if not re.search(r"[0-9]", fields["threshold"]):
         return None
-    return {"assumption_id": target, **fields}
+    experiment = {"assumption_id": target, **fields}
+    try:
+        count_rule = clean_count_rule(raw.get("count_rule"))
+    except ValueError:
+        return None
+    if count_rule:
+        experiment["count_rule"] = count_rule
+    return experiment
 
 
 def _result(brief: dict[str, str], mode: str) -> dict[str, Any]:
@@ -349,6 +363,11 @@ def _run_demo(result: dict[str, Any], slug: str) -> None:
     if rejected or not experiment:
         raise ValueError("The checked-in demo failed its source-link or experiment checks.")
     result.update(demo_slug=slug, assumptions=assumptions, sources=sources, links=links, experiment=experiment)
+    if raw_followup := fixture.get("comparison_followup"):
+        followup = _validated_experiment(raw_followup, target)
+        if followup is None:
+            raise ValueError("The checked-in comparison follow-up failed its experiment checks.")
+        result["comparison_followup"] = followup
     _trace(result, "Demo mode", "Loaded the checked-in brief, draft assumptions, and excerpts. No external calls.")
     _trace(result, "Prioritize", "Ranked five assumptions by impact × uncertainty.")
     _trace(result, "Check evidence", f"Accepted {len(links)} links across {len(sources)} source records. Unlinked assumptions stay open.")
@@ -375,19 +394,23 @@ def _search_sources(
     timeout = deadline - monotonic()
     if timeout <= 0 or not queries:
         return []
-    result["usage"]["search_calls"] = len(queries)
+    usage = result["usage"]
+    usage["search_calls"] = len(queries)
     batches = []
     with ThreadPoolExecutor(max_workers=MAX_SEARCH_CALLS) as pool:
         pending = [(aid, query, pool.submit(search_web, config, query, timeout)) for aid, query in queries]
         for aid, query, future in pending:
             try:
-                rows = future.result()
+                response = future.result()
             except ProviderError as error:
                 _partial(result, f"Search for {aid} did not complete. {error}")
                 _trace(result, "Search", f"{aid} · {query} · provider did not return results.")
                 continue
             batch = []
-            for item in rows:
+            if response.credits is not None:
+                usage["tavily_credits_reported"] = usage.get("tavily_credits_reported", 0) + response.credits
+                usage["tavily_credit_responses"] = usage.get("tavily_credit_responses", 0) + 1
+            for item in response.rows:
                 source = _retrieved_source(item)
                 if source:
                     batch.append(source)

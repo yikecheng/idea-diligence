@@ -8,7 +8,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .decision import EVIDENCE_VERDICTS, OUTCOME_DECISIONS, OUTCOME_STATUSES
+from .decision import EVIDENCE_VERDICTS, OUTCOME_DECISIONS, OUTCOME_PROVENANCE_LABELS, OUTCOME_STATUSES
 from .engine import STANCES, _source_identity, _source_url, _space_normalized
 from .local_analysis import _discussion_sources, _founder_experiment, _value
 from .public_search import MAX_HITS, _clean_query
@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS experiment_outcomes (
     qualifying INTEGER,
     notes TEXT NOT NULL,
     decision TEXT NOT NULL CHECK (decision IN ('undecided', 'continue', 'revise', 'stop')),
+    provenance TEXT CHECK (provenance IN ('observed', 'simulated')),
     updated_at TEXT NOT NULL,
     CHECK ((participants IS NULL AND qualifying IS NULL) OR
            (participants IS NOT NULL AND qualifying IS NOT NULL AND
@@ -125,10 +126,22 @@ def connect(path: Path) -> sqlite3.Connection:
     try:
         db.execute("PRAGMA foreign_keys = ON")
         db.executescript(SCHEMA)
+        _migrate_outcome_provenance(db)
     except sqlite3.Error:
         db.close()
         raise
     return db
+
+
+def _migrate_outcome_provenance(db: sqlite3.Connection) -> None:
+    if any(column[1] == "provenance" for column in db.execute("PRAGMA table_info(experiment_outcomes)")):
+        return
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        # A second connection may have applied the migration while this one waited.
+        if not any(column[1] == "provenance" for column in db.execute("PRAGMA table_info(experiment_outcomes)")):
+            db.execute("ALTER TABLE experiment_outcomes ADD COLUMN provenance TEXT "
+                       "CHECK (provenance IN ('observed', 'simulated'))")
 
 
 def save_run(report: dict, path: Path | None = None) -> int:
@@ -165,7 +178,7 @@ def load_workspace(run_id: int, path: Path | None = None) -> dict:
             (run_id,),
         ).fetchall()
         outcome = db.execute(
-            """SELECT assumption_id, status, participants, qualifying, notes, decision, updated_at
+            """SELECT assumption_id, status, participants, qualifying, notes, decision, provenance, updated_at
                FROM experiment_outcomes WHERE run_id = ?""",
             (run_id,),
         ).fetchone()
@@ -429,9 +442,14 @@ def save_evidence_review(
     return record
 
 
-def _outcome_values(status: str, participants: int | None, qualifying: int | None, notes: str, decision: str) -> dict:
+def _outcome_values(
+    status: str, participants: int | None, qualifying: int | None, notes: str,
+    decision: str, provenance: str | None,
+) -> dict:
     if status not in OUTCOME_STATUSES or decision not in OUTCOME_DECISIONS:
         raise ValueError("Choose a valid experiment status and decision.")
+    if provenance not in (None, "observed", "simulated"):
+        raise ValueError(f"Choose {OUTCOME_PROVENANCE_LABELS['observed']} or {OUTCOME_PROVENANCE_LABELS['simulated']}.")
     if (participants, qualifying) != (None, None) and (
         type(participants) is not int or type(qualifying) is not int
         or not 0 <= qualifying <= participants < (1 << 63)
@@ -439,23 +457,24 @@ def _outcome_values(status: str, participants: int | None, qualifying: int | Non
         raise ValueError("Enter both counts and use whole numbers. Qualifying outcomes cannot exceed total observations.")
     notes = _note(notes, 4_000)
     if status == "completed" and participants is None and not notes:
-        raise ValueError("Record the counts or describe the observed outcome before marking the test complete.")
+        raise ValueError("Record the counts or describe the outcome before marking the test complete.")
     return {"status": status, "participants": participants, "qualifying": qualifying, "notes": notes,
-            "decision": decision}
+            "decision": decision, "provenance": provenance}
 
 
 def _outcome_detail(record: dict, previous: sqlite3.Row | dict | None) -> dict:
-    details = {key: record[key] for key in ("assumption_id", "status", "decision", "participants", "qualifying")}
+    details = {key: record[key] for key in ("assumption_id", "status", "decision", "participants", "qualifying", "provenance")}
     return {**details, "previous_status": previous["status"] if previous else None,
-            "previous_decision": previous["decision"] if previous else None}
+            "previous_decision": previous["decision"] if previous else None,
+            "previous_provenance": dict(previous).get("provenance") if previous else None}
 
 
 def save_experiment_outcome(
     run_id: int, status: str, participants: int | None, qualifying: int | None, notes: str = "",
-    decision: str = "undecided", path: Path | None = None,
+    decision: str = "undecided", path: Path | None = None, *, provenance: str | None = None,
 ) -> dict:
-    """Record observed results and a founder's decision against the saved test."""
-    values = _outcome_values(status, participants, qualifying, notes, decision)
+    """Record labelled results and a founder's decision against the saved test."""
+    values = _outcome_values(status, participants, qualifying, notes, decision, provenance)
     with closing(connect(path or database_path())) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.row_factory = sqlite3.Row
@@ -465,7 +484,7 @@ def save_experiment_outcome(
             raise ValueError("This analysis does not have an experiment to track.")
         record = {"assumption_id": experiment["assumption_id"], **values}
         previous = db.execute(
-            """SELECT assumption_id, status, participants, qualifying, notes, decision, updated_at
+            """SELECT assumption_id, status, participants, qualifying, notes, decision, provenance, updated_at
                FROM experiment_outcomes WHERE run_id = ?""", (run_id,),
         ).fetchone()
         if previous and all(previous[key] == value for key, value in record.items()):
@@ -473,15 +492,20 @@ def save_experiment_outcome(
         record["updated_at"] = _now()
         db.execute(
             """INSERT INTO experiment_outcomes
-               (run_id, assumption_id, status, participants, qualifying, notes, decision, updated_at)
-               VALUES (:run_id, :assumption_id, :status, :participants, :qualifying, :notes, :decision, :updated_at)
+               (run_id, assumption_id, status, participants, qualifying, notes, decision, provenance, updated_at)
+               VALUES (:run_id, :assumption_id, :status, :participants, :qualifying, :notes, :decision, :provenance, :updated_at)
                ON CONFLICT (run_id) DO UPDATE SET status = excluded.status,
                participants = excluded.participants, qualifying = excluded.qualifying,
-               notes = excluded.notes, decision = excluded.decision, updated_at = excluded.updated_at""",
+               notes = excluded.notes, decision = excluded.decision, provenance = excluded.provenance,
+               updated_at = excluded.updated_at""",
             {"run_id": run_id, **record},
         )
         _record_activity(db, run_id, "experiment_outcome", record["updated_at"], _outcome_detail(record, previous))
     return record
+
+
+def _decode_followup_outcome(outcome: str | None) -> dict | None:
+    return {"provenance": None, **json.loads(outcome)} if outcome else None
 
 
 def list_followup_experiments(run_id: int, path: Path | None = None) -> list[dict]:
@@ -492,7 +516,7 @@ def list_followup_experiments(run_id: int, path: Path | None = None) -> list[dic
             (run_id,),
         ).fetchall()
     return [{"id": item_id, "created_at": created_at, "plan": json.loads(plan),
-             "outcome": json.loads(outcome) if outcome else None} for item_id, created_at, plan, outcome in rows]
+             "outcome": _decode_followup_outcome(outcome)} for item_id, created_at, plan, outcome in rows]
 
 
 def save_followup_experiment(run_id: int, plan: dict, path: Path | None = None) -> dict:
@@ -524,10 +548,10 @@ def save_followup_experiment(run_id: int, plan: dict, path: Path | None = None) 
 
 def save_followup_outcome(
     run_id: int, experiment_id: int, status: str, participants: int | None, qualifying: int | None, notes: str = "",
-    decision: str = "undecided", path: Path | None = None,
+    decision: str = "undecided", path: Path | None = None, *, provenance: str | None = None,
 ) -> dict:
     """Record observations against the selected follow-up and preserve the original plan."""
-    values = _outcome_values(status, participants, qualifying, notes, decision)
+    values = _outcome_values(status, participants, qualifying, notes, decision, provenance)
     with closing(connect(path or database_path())) as db, db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
@@ -536,7 +560,7 @@ def save_followup_outcome(
         if row is None:
             raise ValueError("This follow-up experiment does not belong to the saved analysis.")
         plan = json.loads(row[0])
-        previous = json.loads(row[1]) if row[1] else None
+        previous = _decode_followup_outcome(row[1])
         record = {"assumption_id": plan["assumption_id"], **values}
         if previous and all(previous[key] == value for key, value in record.items()):
             return previous

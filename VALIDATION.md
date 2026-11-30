@@ -1,5 +1,27 @@
 # Validation
 
+## Final evidence · November 30, 2026
+
+### Completed masked comparison
+
+The case asks whether a source-linked failure report helps graduate researchers choose the correct next action faster than raw logs. It was inspired by the publicly documented ReproScout project. The research budget was the same three public sources, no extra retrieval, and up to 250 words per method. It controls source access and output length. Each method was prepared differently, so the exercise does not match model compute or production time. [Frozen inputs](fixtures/repro_comparison_inputs.json) · [ReproScout project](https://github.com/Wuhubing/reproscout)
+
+| Method | Source grounding / 2 | Experiment design / 10 | Answers original question / 2 |
+| --- | ---: | ---: | ---: |
+| Standard AI prompt | 2 | 7 | 2 |
+| Static competitor report | 2 | 4 | 0 |
+| Idea Diligence curated workspace | 2 | 8 | 1 |
+
+One context-isolated model rated the shuffled packets. A separate model played the founder. The proxy preferred the standard answer because it used the original six recruiting slots and kept logs available in both conditions. The starting plan asked six people how useful the report looked. The new plan times their decisions and scores correctness. The follow-up in the app also fixes the timing window, makes the comparison materials explicit, and records report preparation time separately. This is a single internal rehearsal. The project's creator, classmates, and graduate research participants did not participate. [Scores, notes, and founder proxy response](evidence/repro_comparison.json)
+
+### Browser and engineering verification
+
+- Opened the final app using its public entry point. Inspected the Binder and Code Ocean passages linked to the differentiation assumption, added the revised six-person experiment, and verified the original test remained selectable.
+- Exercised an impossible result of seven qualifying out of six. After correcting it to three of six, the form saved a **Simulated example** and showed **Did not meet the count threshold**. The exported HTML memo retained both the label and the threshold check.
+- Searched Hacker News for `reproducible research` in the browser. The live service returned five discussion leads, stored separately from linked evidence.
+- Opened the completed comparison in the browser and verified that it displayed before and after, reviewer scores, and proxy preference separately. Automated tests cover fresh public session isolation and that the comparison result stays hidden before the required responses are recorded.
+- A real GPT and Tavily run still requires configured keys. The audit command is available and tested with scripted inputs and the missing-key path. The internal comparison and Hacker News query establish behavior for those specific paths. [Live audit command](scripts/live_audit.py)
+
 ## Research-cycle rehearsal
 
 - In Chrome, reopened the audio briefing sample and ran the real `AI podcast` search twice. Each run returned five discussion links. The repeat search stored the second round and reused the first round’s five source IDs.

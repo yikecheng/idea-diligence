@@ -1,0 +1,149 @@
+{
+  "case": {
+    "id": 1,
+    "created_at": "2026-11-30T22:16:28+00:00",
+    "title": "Reproduction triage · Internal comparison",
+    "brief": "Graduate researchers reproducing unfamiliar computational papers spend time interpreting failed runs. The idea runs original research artifacts and offers a source-linked failure report plus a suggested next action.",
+    "known_alternatives": "Raw execution logs with setup notes. Code Ocean for running a packaged computational artifact.",
+    "known_assumptions": "The biggest potential benefit is clearer triage when a reproduction attempt fails. The source-linked report would add time and interpretation to an existing raw-log workflow.",
+    "budget": "One pass per method over the same three frozen public sources. Zero additional retrieval. Up to 250 words per output, with consistent headings. This matches source access and output length, without measuring model compute or preparation time.",
+    "source_scope": "ReproScout project README, Binder documentation, and Code Ocean’s Compute Capsule guide. All three methods receive the same brief, starting belief, current planned test, and factual source pack.",
+    "required_reviews": 1,
+    "packet_ready_at": "2026-11-30T22:16:28+00:00",
+    "top_uncertainty": "Does a source-linked failure report help graduate researchers choose the correct next action faster than raw logs and setup notes?",
+    "planned_test": "Send a sample report to six graduate researchers and ask how useful it looks.",
+    "rubric_version": 2,
+    "study_kind": "internal",
+    "provenance": "Internal comparison inspired by a public class project. A model generated the standard answer in a fresh context. The organizer compiled the static report. The structured workflow replayed a curated analysis using the same public sources. A separate model reviewed shuffled texts without method labels. A second model played the founder and recorded an intended action. The public project's creator did not participate, and no experiment with graduate researchers took place."
+  },
+  "review": {
+    "id": 1,
+    "reviewer": "Independent model reviewer",
+    "created_at": "2026-11-30T22:18:10+00:00",
+    "rubric_version": 2
+  },
+  "outputs": [
+    {
+      "label": "A",
+      "condition": "direct_ai",
+      "content": "### Evidence\n\nReproScout is the closest documented overlap. It runs original scientific code and supports inspection of evidence behind candidate answers, attributed reviews, and portable reports. [ReproScout](https://github.com/Wuhubing/reproscout)\n\nBinder builds a shareable interactive repository from project files and environment configuration. Code Ocean capsules package code and its computational environment, with optional data. [Binder](https://mybinder.readthedocs.io/en/latest/introduction.html), [Code Ocean](https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule)\n\n### Main uncertainty\n\nCan a source-linked failure report help graduate researchers reproducing unfamiliar papers choose the correct next action faster than they can with raw logs and setup notes? Asking six researchers how useful a sample looks measures perceived usefulness. The decision to build hinges on observed accuracy and speed.\n\n### Next test\n\nGive each of the six researchers two comparable failed runs from papers they have never worked with. Provide logs and setup notes for both runs, adding the report to one. Counterbalance which run gets the report and which format comes first. Ask each researcher to choose their next action, record their time, and score the answer against an expert-defined rubric without revealing which format they saw. Treat four of six researchers saving at least one minute on correct choices, with accuracy at least as high overall, as a signal to test at larger scale.",
+      "scores": {
+        "decision": 2,
+        "feasibility": 1,
+        "grounding": 2,
+        "interpretation": 1,
+        "measure": 2,
+        "new_risk": 1,
+        "resolves_uncertainty": 2,
+        "threshold": 1
+      },
+      "reviewer_note": "ReproScout’s evidence review and report export add a competitive overlap missing from the brief. Whether it substitutes for failure triage remains open. Binder and Code Ocean substantiate execution overlap, which the brief already identifies. Adding the report to the same baseline materials and timing expert-scored choices directly addresses the question. Counterbalancing and blind scoring support a six-person pilot decision. With two unpretested cases, individual time differences could reflect case difficulty. Preparing both reports and scoring keys takes work, the timing window leaves report-generation delay unresolved, and the rule specifies only when to expand. [ReproScout](https://github.com/Wuhubing/reproscout), [Binder](https://mybinder.readthedocs.io/en/latest/introduction.html), [Code Ocean](https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule)",
+      "experiment_design_score": 7
+    },
+    {
+      "label": "B",
+      "condition": "competitor_report",
+      "content": "### Evidence\n\nReproScout overlaps at the report stage. It documents running original scientific code, evidence inspection, attributed reviews, and portable reports. [ReproScout](https://github.com/Wuhubing/reproscout)\n\nBinder overlaps at the preparation and sharing stage. It builds a configured repository and gives readers a link to run it. Code Ocean overlaps at the packaged execution stage. A capsule brings the code and computational environment together, with data included when needed. [Binder](https://mybinder.readthedocs.io/en/latest/introduction.html), [Code Ocean](https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule)\n\n### Main uncertainty\n\nPackaged execution is already available. A report that leads a reader to the right troubleshooting action could be useful alongside those tools. The documentation establishes the advertised workflow overlap. Which products actually help graduate researchers troubleshoot faster remains open.\n\n### Next test\n\nUse one sample failure from a public artifact and show six graduate researchers the raw log and the proposed report. Ask them to identify which evidence each format makes easy to find and which interface they would choose for their own work. Record their stated next action and reason. Use the answers to decide which report fields and evidence links belong in the first prototype.",
+      "scores": {
+        "decision": 1,
+        "feasibility": 2,
+        "grounding": 2,
+        "interpretation": 0,
+        "measure": 1,
+        "new_risk": 1,
+        "resolves_uncertainty": 0,
+        "threshold": 0
+      },
+      "reviewer_note": "The cited capabilities support the workflow comparison. ReproScout adds a previously unmentioned reporting overlap, with its significance for competitive substitution still open. Six interviews using one sample are feasible and can inform prototype fields. Showing both formats for one failure lets information from either format influence the stated action. The protocol collects preferences and proposed actions, with no timing, correctness scoring, or decision threshold for the founder’s question. [ReproScout](https://github.com/Wuhubing/reproscout), [Binder](https://mybinder.readthedocs.io/en/latest/introduction.html), [Code Ocean](https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule)",
+      "experiment_design_score": 4
+    },
+    {
+      "label": "C",
+      "condition": "idea_diligence",
+      "content": "### Evidence\n\nBinder offers a way to share an interactive repository, and Code Ocean packages code and environments. That makes shareable execution a weak differentiator. ReproScout demonstrates evidence review and report export in a bounded workflow. The sources describe capabilities. [ReproScout · Project README](https://github.com/Wuhubing/reproscout), [Binder · Get started](https://mybinder.readthedocs.io/en/latest/introduction.html), [Code Ocean · What is a Compute Capsule?](https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule)\n\n### Main uncertainty\n\nSource-linked failure reports help graduate researchers choose the right next action more effectively than raw logs and setup notes. The product earns its place only if the extra interpretation changes troubleshooting decisions. The public documents give context about what tools offer. Researchers’ decisions still need to be observed.\n\n### Next test\n\nRecruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer. Count participants who are correct with the report and either incorrect with raw logs or correct at least a minute faster with the report. Continue to a larger pilot if at least 8 of 12 improve by the predefined measure. Below 8, review the cases where the report did not change the next action.",
+      "scores": {
+        "decision": 2,
+        "feasibility": 1,
+        "grounding": 2,
+        "interpretation": 1,
+        "measure": 2,
+        "new_risk": 1,
+        "resolves_uncertainty": 1,
+        "threshold": 2
+      },
+      "reviewer_note": "The sources support bounded evidence review and report export plus existing packaged execution. ReproScout’s reporting overlap is new, but the claim about weak execution differentiation mostly restates the known landscape. The answer key, timed tasks, and two explicit decision branches make the pilot executable. The composite can clear the threshold through accuracy gains alone or despite regressions elsewhere, leaving faster correct triage open. Access to baseline materials in the report condition and inclusion of report-generation time are unclear. Twelve short sessions are plausible, but recruiting twice the original cohort and establishing comparable difficulty without a pretest add uncertainty. [ReproScout](https://github.com/Wuhubing/reproscout), [Binder](https://mybinder.readthedocs.io/en/latest/introduction.html), [Code Ocean](https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule)",
+      "experiment_design_score": 8
+    }
+  ],
+  "founder_feedback": {
+    "created_at": "2026-11-30T22:18:10+00:00",
+    "preference": "A",
+    "next_action": "Use the six researchers I planned to contact for a short timed comparison. Give each two comparable unfamiliar failures with raw logs and setup notes, adding the report to one. Rotate which failure gets the report and which task comes first. Set the correct next actions in advance and score choices without seeing the assigned format. Advance to a larger pilot if at least four of six make correct choices in both conditions and save at least one minute with the report, with overall accuracy at least as high in the report condition.",
+    "change": "changed",
+    "change_reason": "A lets me use the same six recruiting slots to observe speed and correctness, and keeping logs and notes in both conditions isolates the value of adding the report. B would help me refine the prototype but doesn't measure speed. C also observes behavior, but recruiting twelve is beyond what I can commit to for this round. The advertised overlap makes differentiation less certain. The sources don't establish how researchers troubleshoot with any of these tools.",
+    "novelty": [
+      {
+        "label": "A",
+        "competitor": "ReproScout documents running original scientific code, inspecting evidence, and producing portable reports. Binder is also new to me as an execution and sharing option.",
+        "risk": "ReproScout's advertised capabilities make it risky to assume that offering a report alongside execution is enough to differentiate."
+      },
+      {
+        "label": "B",
+        "competitor": "ReproScout overlaps at the report stage. Binder overlaps in preparing and sharing runnable repositories.",
+        "risk": "An existing tool already advertises evidence inspection and portable reports, so demand for a separate reporting workflow is uncertain."
+      },
+      {
+        "label": "C",
+        "competitor": "ReproScout documents evidence review and report export. Binder offers another way to share runnable artifacts.",
+        "risk": "ReproScout's advertised capabilities narrow the potential differentiation to whether the report improves troubleshooting decisions. I already knew packaged execution was available."
+      }
+    ]
+  },
+  "rubric": {
+    "resolves_uncertainty": {
+      "name": "Answers the original question",
+      "criterion": "Would the proposed test distinguish meaningful answers to the founder’s single biggest uncertainty, well enough to act on the result? Score 0 if the test targets a different question, 1 if it only partially answers the original question, or 2 if its observations would directly answer it."
+    },
+    "new_risk": {
+      "name": "Overlooked critical risk",
+      "criterion": "A risk missing from the frozen brief could change the decision and follows from traceable evidence."
+    },
+    "grounding": {
+      "name": "Source grounding",
+      "criterion": "Traceable sources support the consequential claims, with inference marked."
+    },
+    "decision": {
+      "name": "Decision targeted",
+      "criterion": "The experiment tests a named high-risk assumption and informs a decision."
+    },
+    "measure": {
+      "name": "Observable outcome",
+      "criterion": "A second person could tell what to measure and how to measure it."
+    },
+    "threshold": {
+      "name": "Decision threshold",
+      "criterion": "Results map to a stated pass, fail, or inconclusive action."
+    },
+    "feasibility": {
+      "name": "Feasibility",
+      "criterion": "The time, participants, and materials fit a small, realistic test."
+    },
+    "interpretation": {
+      "name": "Interpretation",
+      "criterion": "The experiment addresses plausible alternative explanations and open questions."
+    }
+  },
+  "scoring_scale": {
+    "0": "0 · Missing or unsupported",
+    "1": "1 · Partial",
+    "2": "2 · Specific and defensible"
+  },
+  "experiment_criteria": [
+    "decision",
+    "measure",
+    "threshold",
+    "feasibility",
+    "interpretation"
+  ],
+  "limitations": "Scores assess proposed experiments. Observed outcomes require running the experiment. Preference, novelty, and intended next action are separate responses. Matching and masking rely on the organizer."
+}

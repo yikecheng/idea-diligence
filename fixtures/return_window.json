@@ -133,6 +133,7 @@
     "metric": "Number of participants who handle the exception correctly with the sourced card and choose that format for a third order.",
     "threshold": "Move to a two-retailer pilot if at least 8 of 12 qualify. Below 8, review where people misunderstood the policy or preferred the simpler reminder.",
     "time": "One week for recruiting and 15-minute sessions",
-    "cost": "$0 in software for a clickable mockup, excluding research labor and any participant incentives"
+    "cost": "$0 in software for a clickable mockup, excluding research labor and any participant incentives",
+    "count_rule": {"minimum_observations": 12, "minimum_qualifying": 8}
   }
 }

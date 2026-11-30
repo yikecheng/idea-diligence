@@ -14,17 +14,19 @@ def widget(elements, label):
     return next(element for element in elements if element.label == label)
 
 
-def run(app):
+def run(app, *, allow_error=False):
     # AppTest serializes a segmented control's single value as a list of choices.
     if app.button_group and isinstance((control := app.button_group[0]).value, str):
         control.set_value([control.value])
     app.run()
-    assert not app.exception and not app.error
+    assert not app.exception
+    if not allow_error:
+        assert not app.error
 
 
-def click(app, label):
+def click(app, label, *, allow_error=False):
     widget(app.button, label).click()
-    run(app)
+    run(app, allow_error=allow_error)
 
 
 def section(app, run_id, name):
@@ -97,6 +99,8 @@ def test_founder_revisits_a_saved_run_after_new_evidence(monkeypatch, tmp_path):
     widget(app.text_area, "Decision threshold").set_value("At least three of six listeners pay.")
     widget(app.text_input, "Time").set_value("One week")
     widget(app.text_input, "Estimated cost").set_value("$15")
+    widget(app.number_input, "Minimum observations").set_value(6)
+    widget(app.number_input, "Minimum meeting the criterion").set_value(3)
     click(app, "Save follow-up test")
     [test] = list_followup_experiments(run_id, database)
     assert widget(app.selectbox, "View test plan").value == test["id"]
@@ -104,9 +108,14 @@ def test_founder_revisits_a_saved_run_after_new_evidence(monkeypatch, tmp_path):
     widget(app.number_input, "Total observed").set_value(6)
     widget(app.number_input, "Met criterion").set_value(2)
     widget(app.selectbox, "Founder decision").select("revise")
+    click(app, "Save experiment outcome", allow_error=True)
+    assert any("Label these results" in item.value for item in app.error)
+    widget(app.selectbox, "Outcome provenance").select("simulated")
     click(app, "Save experiment outcome")
     [test] = list_followup_experiments(run_id, database)
     assert test["outcome"]["decision"] == "revise" and test["outcome"]["qualifying"] == 2
+    assert test["outcome"]["provenance"] == "simulated"
+    assert test["plan"]["count_rule"] == {"minimum_observations": 6, "minimum_qualifying": 3}
     assert test["plan"]["threshold"] == "At least three of six listeners pay."
     assert load_workspace(run_id, database)["outcome"] is None
     assert load_run(run_id, database) == original
