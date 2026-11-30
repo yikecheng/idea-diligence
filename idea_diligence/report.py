@@ -22,6 +22,11 @@ EXPERIMENT_FIELDS = (
     ("cost", "Estimated cost"),
 )
 REVIEW_LABELS = {"accept": "Accepted", "question": "Questioned", "exclude": "Excluded"}
+EVIDENCE_SCOPE_LABELS = {
+    "same_context": "Comparable audience and workflow",
+    "different_context": "Different audience, market or workflow",
+    "unrelated": "Unrelated to this decision",
+}
 SUGGESTION_ACTIONS = {"keep": "Keep the current experiment", "refine": "Refine the current experiment",
                       "retarget": "Test a different assumption"}
 SUGGESTION_STATUSES = {"proposed": "Awaiting your decision", "kept": "No change proposed",
@@ -147,7 +152,19 @@ def _source_audit(workspace: dict):
 
 
 def _review_label(review: dict) -> str:
-    return REVIEW_LABELS.get(review.get("verdict"), "Reviewed")
+    label = REVIEW_LABELS.get(review.get("verdict"), "Reviewed")
+    if scope := EVIDENCE_SCOPE_LABELS.get(review.get("evidence_fit")):
+        return f"{label} · {scope}"
+    return label
+
+
+def _active_followup_summary(workspace: dict) -> str | None:
+    if not workspace.get("followups"):
+        return None
+    latest = max(workspace["followups"], key=lambda row: row["id"])
+    plan = latest["plan"]
+    status = (latest["outcome"] or {}).get("status", "planned")
+    return f'Follow-up {latest["id"]} · {plan["assumption_id"]} · {status.title()} · {plan["title"]}'
 
 
 def _markdown_source(source: dict) -> str:
@@ -200,6 +217,8 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
                   ""]
         if update := priority.get("priority_update"):
             lines.append(plain(update["reason"]))
+    if active := _active_followup_summary(workspace):
+        lines += ["", "## Active experiment", "", plain(active)]
     if revisions := list(_revision_rows(report, workspace)):
         lines += ["", "## Risk revisions", "",
                   *[f"- {plain(label)} · {plain(reason)}" for label, reason in revisions]]
@@ -221,6 +240,8 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
             lines.append("")
     experiment = report.get("experiment") or workspace.get("plan")
     experiment_label = "Experiment plan" if workspace.get("plan") or report["mode"] == "local" else "Recommended experiment"
+    if workspace.get("followups"):
+        experiment_label = "Original experiment"
     lines += [f"## {experiment_label}", ""]
     if experiment:
         lines += [f"### {plain(experiment['title'])}", ""]
@@ -318,7 +339,7 @@ def _html_evidence(grouped: dict, assumptions: list) -> str:
             stance = _html(link["stance"].title())
             review_html = ""
             if review:
-                label = _review_label(review)
+                label = _html(_review_label(review))
                 note = f' · {_html(review["note"])}' if review.get("note") else ""
                 review_html = f'<p class="review"><strong>Founder review</strong> · {label}{note}</p>'
             proposal = f'<p class="source">Founder proposal · {_html(link["proposed_stance"].title())}</p>' if link.get("proposed_stance") else ""
@@ -348,6 +369,8 @@ def _html_workspace(report: dict, workspace: dict) -> tuple[str, str]:
             f'<h3>{_html(priority["id"])} · {_html(priority["statement"])}</h3>'
             f'<p>Current risk {_html(priority["current_risk"])}/25</p>{note}</section>'
         )
+    if active := _active_followup_summary(workspace):
+        focus += f'<section class="next"><h2>Active experiment</h2><p>{_html(active)}</p></section>'
     sections = []
     if revisions := list(_revision_rows(report, workspace)):
         sections.append('<section><h2>Risk revisions</h2><ul>' + "".join(
@@ -421,6 +444,8 @@ def render_html(report: dict, workspace: dict | None = None) -> str:
     assumptions = report.get("assumptions", [])
     experiment = report.get("experiment") or workspace.get("plan")
     experiment_label = "Experiment plan" if workspace.get("plan") or report["mode"] == "local" else "Recommended experiment"
+    if workspace.get("followups"):
+        experiment_label = "Original experiment"
     outcome = workspace.get("outcome")
     brief_html = "".join(f'<div><dt>{label}</dt><dd>{_html(brief[key])}</dd></div>'
                          for key, label in BRIEF_FIELDS if brief.get(key))

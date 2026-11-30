@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS evidence_reviews (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (run_id, assumption_id, source_id)
 );
+CREATE TABLE IF NOT EXISTS evidence_review_scope (
+    run_id INTEGER NOT NULL,
+    assumption_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    evidence_fit TEXT NOT NULL CHECK (evidence_fit IN ('unassessed', 'same_context', 'different_context', 'unrelated')),
+    PRIMARY KEY (run_id, assumption_id, source_id),
+    FOREIGN KEY (run_id, assumption_id, source_id)
+        REFERENCES evidence_reviews(run_id, assumption_id, source_id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS experiment_outcomes (
     run_id INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
     assumption_id TEXT NOT NULL,
@@ -190,19 +199,30 @@ def load_workspace(run_id: int, path: Path | None = None) -> dict:
     with closing(connect(path or database_path())) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
-        reviews = db.execute(
-            """SELECT assumption_id, source_id, verdict, note, updated_at
-               FROM evidence_reviews WHERE run_id = ? ORDER BY assumption_id, source_id""",
-            (run_id,),
-        ).fetchall()
+        reviews = _load_evidence_reviews(db, run_id)
         outcome = db.execute(
             """SELECT assumption_id, status, participants, qualifying, notes, decision, provenance, updated_at
                FROM experiment_outcomes WHERE run_id = ?""",
             (run_id,),
         ).fetchone()
         plan = _load_founder_plan(db, run_id)
-    return {"reviews": [dict(row) for row in reviews], "outcome": dict(outcome) if outcome else None,
+    return {"reviews": reviews, "outcome": dict(outcome) if outcome else None,
             "plan": plan}
+
+
+def _load_evidence_reviews(db, run_id: int) -> list[dict]:
+    rows = db.execute(
+        """SELECT r.assumption_id, r.source_id, r.verdict, r.note, r.updated_at, s.evidence_fit
+           FROM evidence_reviews AS r LEFT JOIN evidence_review_scope AS s USING (run_id, assumption_id, source_id)
+           WHERE r.run_id = ? ORDER BY r.assumption_id, r.source_id""", (run_id,),
+    )
+    reviews = []
+    for row in rows:
+        item = dict(row)
+        if item["evidence_fit"] in (None, "unassessed"):
+            item.pop("evidence_fit")
+        reviews.append(item)
+    return reviews
 
 
 def _require_report(db: sqlite3.Connection, run_id: int) -> dict:
@@ -458,10 +478,10 @@ def _note(value: str, limit: int) -> str:
 def save_evidence_review(
     run_id: int, assumption_id: str, source_id: str, verdict: str, note: str = "",
     path: Path | None = None, *, effect: str = "auto", finding: str = "",
-    participant_limit: int | None = None,
+    participant_limit: int | None = None, evidence_fit: str = "unassessed",
 ) -> dict:
     """Save a source judgment and, on acceptance, its experiment recommendation."""
-    from .experiment_suggestions import EVIDENCE_EFFECTS
+    from .experiment_suggestions import EVIDENCE_EFFECTS, EVIDENCE_FITS, FINDING_LIMIT
 
     if verdict not in EVIDENCE_VERDICTS:
         raise ValueError("Choose Accept, Question, or Exclude.")
@@ -474,13 +494,17 @@ def save_evidence_review(
     if verdict == "accept":
         if effect not in EVIDENCE_EFFECTS:
             raise ValueError("Choose how the source affects the test.")
-        from .experiment_suggestions import FINDING_LIMIT
-
+        if evidence_fit not in EVIDENCE_FITS:
+            raise ValueError("Choose how closely this evidence matches the test context.")
         finding = _note(finding, FINDING_LIMIT)
         if participant_limit is not None and (type(participant_limit) is not int
                                                or not 1 <= participant_limit <= 1_000_000):
             raise ValueError("Use a positive whole number for the participant limit.")
-    inputs = {"effect": effect, "finding": finding, "participant_limit": participant_limit}
+    else:
+        evidence_fit = "unassessed"
+    if evidence_fit != "unassessed":
+        record["evidence_fit"] = evidence_fit
+    inputs = {"effect": effect, "finding": finding, "participant_limit": participant_limit, "evidence_fit": evidence_fit}
     with closing(connect(path or database_path())) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.row_factory = sqlite3.Row
@@ -494,12 +518,9 @@ def save_evidence_review(
         ).fetchone() if link is None else None
         if link is None and stored_link is None:
             raise ValueError("This evidence link does not belong to the saved analysis.")
-        previous = db.execute(
-            """SELECT assumption_id, source_id, verdict, note, updated_at FROM evidence_reviews
-               WHERE run_id = ? AND assumption_id = ? AND source_id = ?""",
-            (run_id, assumption_id, source_id),
-        ).fetchone()
-        if previous and all(previous[key] == value for key, value in record.items()):
+        previous = next((row for row in _load_evidence_reviews(db, run_id)
+                         if row["assumption_id"] == assumption_id and row["source_id"] == source_id), None)
+        if previous and all(previous.get(key) == value for key, value in record.items()):
             if verdict != "accept":
                 return dict(previous)
             last = db.execute(
@@ -507,7 +528,8 @@ def save_evidence_review(
                    AND assumption_id = ? AND source_id = ? ORDER BY id DESC LIMIT 1""",
                 (run_id, assumption_id, source_id),
             ).fetchone()
-            if last and last["status"] != "superseded" and json.loads(last["detail"])["review_input"] == inputs:
+            prior_input = json.loads(last["detail"])["review_input"] if last else {}
+            if last and last["status"] != "superseded" and {"evidence_fit": "unassessed", **prior_input} == inputs:
                 return dict(previous)
         record["updated_at"] = _now()
         db.execute(
@@ -518,10 +540,16 @@ def save_evidence_review(
                verdict = excluded.verdict, note = excluded.note, updated_at = excluded.updated_at""",
             {"run_id": run_id, **record},
         )
+        db.execute(
+            """INSERT INTO evidence_review_scope (run_id, assumption_id, source_id, evidence_fit)
+               VALUES (?, ?, ?, ?) ON CONFLICT (run_id, assumption_id, source_id) DO UPDATE
+               SET evidence_fit = excluded.evidence_fit""", (run_id, assumption_id, source_id, evidence_fit),
+        )
         _record_activity(db, run_id, "evidence_review", record["updated_at"], {
             "assumption_id": assumption_id, "source_id": source_id, "verdict": verdict,
             "previous_verdict": previous["verdict"] if previous else None,
             "note": record["note"], "previous_note": previous["note"] if previous else None,
+            "evidence_fit": evidence_fit, "previous_evidence_fit": previous.get("evidence_fit") if previous else None,
         })
         _supersede_experiment_suggestions(db, run_id, "A newer evidence review is available.", record["updated_at"])
         if verdict == "accept":
@@ -553,8 +581,8 @@ def _record_experiment_suggestion(db: sqlite3.Connection, run_id: int, report: d
     ).fetchall()
     current = {**report, "sources": [*report["sources"], *(json.loads(row[0]) for row in sources)],
                "links": [*report["links"], *(dict(row) for row in links)]}
-    reviews = db.execute("SELECT * FROM evidence_reviews WHERE run_id = ?", (run_id,)).fetchall()
-    ranked = current_assumptions(current, [dict(row) for row in reviews], read_priority_updates(db, run_id))
+    reviews = _load_evidence_reviews(db, run_id)
+    ranked = current_assumptions(current, reviews, read_priority_updates(db, run_id))
     experiment_id, plan, plan_status = _active_plan(db, run_id, report)
     suggestion = suggest_experiment(current, plan, review, plan_status=plan_status, assumptions=ranked, **inputs)
     if suggestion is None:

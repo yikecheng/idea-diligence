@@ -31,6 +31,18 @@ def test_consent_and_credentials_are_required_before_writes() -> None:
             analysis.assert_not_called()
 
 
+def test_readiness_reports_only_presence_and_never_calls_providers(monkeypatch) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-readiness-openai")
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    with patch.object(live_audit, "run_analysis") as analysis:
+        check = live_audit.readiness("stage-cue-handoffs")
+        analysis.assert_not_called()
+    assert check["credentials_present"] == {"OPENAI_API_KEY": True, "TAVILY_API_KEY": False}
+    assert check["credentials_verified"] is False and check["provider_requests_made"] == 0
+    assert check["title"] == "Stage Cue Change Handoffs"
+    assert "test-readiness-openai" not in json.dumps(check)
+
+
 def test_capture_retains_partial_run_and_digest_bound_human_judgments() -> None:
     brief = load_demo_brief()
     report = run_analysis(brief)
@@ -68,11 +80,24 @@ def test_capture_retains_partial_run_and_digest_bound_human_judgments() -> None:
             path, **review_args, passage="located", inference="warranted", note="Found the product capability."
         )
         corrected_review = live_audit.record_review(
-            path, **review_args, passage="located", inference="not-warranted", note="Scope is narrower than claimed."
+            path, **review_args, passage="located", inference="not-warranted", note="Scope is narrower than claimed.",
+            reviewer_type="ai-assisted",
         )
         assert path.read_bytes() == original
         assert original_review.is_file() and corrected_review.is_file()
         assert stat.S_IMODE(corrected_review.stat().st_mode) == 0o600
         stats = live_audit.summary(path)
         assert stats["reviewed"] == 1 and stats["passage_located"] == 1 and stats["inference_warranted"] == 0
+        assert stats["by_reviewer_type"] == {"human": 0, "ai-assisted": 1}
         assert len(stats["remaining"]) == len(report["links"]) - 1
+        receipt = live_audit.receipt(path)
+        assert receipt["format"] == live_audit.RECEIPT_FORMAT
+        assert receipt["usage"]["estimated_model_cost_usd"] == 0.00197
+        assert receipt["warning_count"] == 1 and receipt["run_status"] == "partial"
+        assert receipt["source_checks"]["inference_warranted"] == 0
+        assert receipt["source_checks"]["by_reviewer_type"]["ai-assisted"] == 1
+        receipt_text = json.dumps(receipt)
+        assert "Simulated search timeout" not in receipt_text
+        assert "Scope is narrower" not in receipt_text
+        assert "https://" not in receipt_text
+        assert "unit-model" not in receipt_text and "unit-search" not in receipt_text

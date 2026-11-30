@@ -191,3 +191,44 @@ def test_reviewing_binder_explains_a_suggestion_and_saves_only_on_adoption(monke
     section(app, run_id, "Run trace")
     assert any("Suggestion 1" in caption.value for caption in app.caption)
     assert app.get("download_button")[0].proto.label == "Download run record (JSON)"
+
+
+def test_overview_reviews_binder_and_shows_the_active_followup(monkeypatch, tmp_path):
+    database = tmp_path / "overview.sqlite3"
+    monkeypatch.setenv("IDEA_DILIGENCE_DB", str(database))
+    app = AppTest.from_file(str(APP)).run()
+    click(app, "Open Research Reproduction Triage demo")
+    [(run_id, _, _, _)] = recent_runs(database)
+    original = load_run(run_id, database)["experiment"]
+    assert widget(app.selectbox, "Evidence to review").value == ("A2", "S2")
+    assert "Original · A1 · Planned" in current_priority(app)
+    click(app, "Confirm evidence")
+    [proposal] = list_experiment_suggestions(run_id, database)
+    assert proposal["status"] == "proposed" and proposal["evidence"]["source_id"] == "S2"
+    assert not list_followup_experiments(run_id, database)
+    assert any("Add to the procedure" in item.value for item in app.markdown)
+    click(app, "Use suggested follow-up")
+    [saved] = list_followup_experiments(run_id, database)
+    assert saved["plan"] == proposal["after"] and saved["outcome"] is None
+    assert "Follow-up 1 · A1 · Planned" in current_priority(app)
+    assert widget(app.selectbox, "Evidence to review").value == ("A2", "S2")
+    click(app, "View experiment plans")
+    assert widget(app.selectbox, "View test plan").value == saved["id"]
+    assert load_run(run_id, database)["experiment"] == original
+
+
+def test_overview_acknowledges_wrong_context_without_recommending_change(monkeypatch, tmp_path):
+    database = tmp_path / "wrong_context.sqlite3"
+    monkeypatch.setenv("IDEA_DILIGENCE_DB", str(database))
+    app = AppTest.from_file(str(APP)).run()
+    click(app, "Open Research Reproduction Triage demo")
+    [(run_id, _, _, _)] = recent_runs(database)
+    widget(app.selectbox, "Fit to this experiment").select("different_context")
+    click(app, "Confirm evidence")
+    [proposal] = list_experiment_suggestions(run_id, database)
+    [review] = load_workspace(run_id, database)["reviews"]
+    assert review["evidence_fit"] == "different_context"
+    assert proposal["reason_code"] == "evidence_out_of_scope" and proposal["status"] == "kept"
+    assert any("Outside this test" in item.proto.body for item in app.get("html"))
+    assert not list_followup_experiments(run_id, database)
+    assert all(button.label != "Use suggested follow-up" for button in app.button)

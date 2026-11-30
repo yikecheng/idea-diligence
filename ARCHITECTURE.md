@@ -24,6 +24,9 @@ flowchart LR
 | `idea_diligence/providers.py` | Call a configurable OpenAI-compatible model to propose assumptions and reason over evidence. Use Tavily for live search. |
 | `idea_diligence/experiment_suggestions.py` | Applies a versioned, key-free policy to a founder-confirmed source and the current plan. Produces a recommendation with the source, field-by-field comparison and reasons. |
 | `idea_diligence/storage.py`, `decision.py` and `report.py` | Store each proposal and its evidence and plan snapshots with the review. Applying a current proposal creates a separate plan in the same transaction as the resolution event. Save outcome revisions and export HTML, Markdown or the full JSON run record. |
+| `idea_diligence/published_case.py` | Presents the shipped read-only Binder record after verifying its payload and section digests. The published case uses the checked-in fixture rather than visitor storage. |
+
+Overview uses the latest saved follow-up as the active experiment. Review and adoption remain separate transactions. The policy records distinct reasons for keeping a plan, including insufficient evidence, conflict, mismatched context, and existing procedure coverage. A reviewed source marked as from a different context contributes background only. A source marked unrelated contributes no directional stance. Original evidence links and the review history remain inspectable.
 
 The brief captures the audience, problem, proposed product, and what the founder already knows. The first live model call proposes assumptions and derives focused queries. The second maps retrieved passages to assumptions and proposes an experiment. Demo mode starts from the fixed audio-briefing brief and exercises the ranking and evidence checks over `fixtures/catch_me_up.json`. The mode and activity trace give a reviewer the context needed to interpret the result.
 

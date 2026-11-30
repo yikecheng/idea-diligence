@@ -4,7 +4,7 @@ Idea Diligence helps early-stage founders and product teams decide what to test 
 
 MIT 1.125 Agentic Engineering · Fall 2026 · EK (Yike) Cheng · Founder workspace
 
-[Open the live website](https://idea-diligence.streamlit.app/) · [Final demo walkthrough](FINAL_DEMO.md)
+[Open the live website](https://idea-diligence.streamlit.app/) · [Inspect the published Binder case](https://idea-diligence.streamlit.app/?case=binder) · [Final demo walkthrough](FINAL_DEMO.md)
 
 ## Try it
 
@@ -17,11 +17,13 @@ python -m pip install -r requirements.txt
 streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open the local URL printed by Streamlit. From **Workspace home**, choose **Research Reproduction Triage** for the final walkthrough. Open **Evidence** to inspect the source links, then **Experiment** to compare the original proposal with the revised six-person test. The audio briefing and return deadline cases are also available. These examples replay curated public excerpts without provider requests.
+Open the local URL printed by Streamlit. Choose **Open Research Reproduction Triage demo**. In **Overview**, review Binder's original passage, click **Confirm evidence**, and compare the proposed change. **Use suggested follow-up** saves it and updates **Active experiment**. **View experiment plans** shows the original and the follow-up. The audio briefing and return deadline examples are under **More practice cases**. These examples use curated public excerpts without provider requests.
+
+**View published case** opens a read-only record of the Binder browser rehearsal. It includes the public source, exact original and adopted plans, chronological history, and a JSON download. The founder brief is fictional and the case records plan adoption. [Verify and replay the published case](docs/PUBLISHED_BINDER_CASE.md)
 
 The public deployment entry point is `streamlit_app.py`. It keeps analyses and evaluation records in a separate temporary SQLite workspace for each browser session. Visitors can use the curated cases and public discussion search without API credentials. Download a memo or comparison result before leaving the session. The local entry point, `app.py`, supports persistent saved analyses and optional credentialed research.
 
-1. **Overview** ranks the assumptions and highlights the current unresolved priority. Record a score change and why it matters.
+1. **Overview** shows the current research priority and active experiment. Review evidence, decide whether to adopt a suggested change, or record a change in assumption risk.
 2. **Research** saves public discussion searches and lets you attach a source excerpt to a specific assumption.
 3. **Evidence** shows source passages and lets you accept, question, or exclude a link. A founder-supplied excerpt contributes context, and your proposed interpretation stays visible.
 4. **Experiment** records a measurable test, the provenance of each result, and a decision to continue, revise, or stop. The app can compare completed counts against a preregistered minimum when both numbers were declared. Earlier plans and outcomes remain available when you add follow-ups.
@@ -35,7 +37,7 @@ Select **New idea → Local evidence review**. Enter one to five assumptions and
 
 **Find public sources** sends the public keywords you enter to Hacker News Search. If no discussion title matches the main topic, the app looks for publisher pages with Mwmbl. It tries focused query variations and shows each attempt. It labels pages with a retrieved passage or a link only. Open a link-only result to verify and attach the original passage. The saved source carries the search-round ID and how its text was obtained. [Hacker News Search API](https://hn.algolia.com/api) · [Mwmbl developer API](https://developer.mwmbl.org/)
 
-**Evidence → Save evidence review** records what you confirmed. Accepting a link creates a recommendation to keep, refine, or redirect the active planned experiment. The key-free policy shows the source, reasons, and each changed field. You can enter a verified finding and a recruitment limit to make the recommendation more specific. **Use suggested follow-up** saves a separate plan. **Keep current plan** records your decision. Earlier plans, outcomes, and suggestions remain in the history.
+**Confirm evidence** records the review and creates a recommendation to keep, refine, or redirect the active planned experiment. The key-free policy shows the source, reasons, and each changed field. A recommendation to keep identifies the reason, such as insufficient evidence, conflicting evidence, or a plan that already addresses the finding. Optional fields record how closely the page matches the audience and workflow, a verified finding, and the recruitment limit. **Use suggested follow-up** saves a separate plan. **Keep current plan** records your decision. Earlier plans, outcomes, and suggestions remain in the history.
 
 **Run trace → Download run record (JSON)** exports the brief, searches (including empty or failed attempts), source and review history, experiment versions, suggestion decisions, and trial records. Download it before leaving the temporary public session.
 
@@ -59,7 +61,7 @@ For a participant comparison, freeze the founder’s biggest uncertainty and the
 
 ## Capture a live research run
 
-With both API keys loaded locally, run `python -m scripts.live_audit run --case repro-triage --allow-external`. This sends the checked-in public brief to the configured providers. It saves a private local run artifact and a source-review queue under `.local/live-audit/`. The audit records the trace, failures, attempts, provider-reported model tokens and Tavily credits, and an estimated model cost when available. Review the linked passages and inferences using the commands printed in the queue. See the [validation record](VALIDATION.md) for which workflows were exercised.
+Use `python -m scripts.live_audit check --case stage-cue-handoffs` to check credential availability without requests. With both keys loaded locally, run `python -m scripts.live_audit run --case stage-cue-handoffs --allow-external`. The audit uses a new fictional brief and retains the run, failures, usage, estimated model cost when available, and source-review queue. The receipt command exports usage and review totals. [Provider audit instructions](docs/LIVE_PROVIDER_AUDIT.md) · [Validation record](VALIDATION.md)
 
 ## Reproduce and inspect
 
@@ -67,6 +69,7 @@ With both API keys loaded locally, run `python -m scripts.live_audit run --case 
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 python -m scripts.benchmark_workflow
+python -m scripts.verify_published_case
 ```
 
 - [Architecture and engineering decisions](ARCHITECTURE.md)

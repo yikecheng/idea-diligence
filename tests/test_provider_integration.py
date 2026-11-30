@@ -217,6 +217,32 @@ def test_partial_search_preserves_other_results_and_sanitizes_provider_error(mon
     assert "fake-tavily" not in json.dumps(report)
 
 
+def test_audit_captures_new_public_brief_when_provider_search_is_partial(monkeypatch, tmp_path):
+    from scripts import live_audit
+
+    opener = ScriptedOpener(fail_query=PLAN["assumptions"][2]["query"])
+    enable_live(monkeypatch, opener)
+    monkeypatch.setattr(live_audit, "AUDIT_ROOT", tmp_path)
+    path = live_audit.capture("stage-cue-handoffs", allow_external=True)
+
+    result = json.loads(path.read_text(encoding="utf-8"))
+    report = result["report"]
+    assert report["brief"]["title"] == "Stage Cue Change Handoffs"
+    model = [data for request, data, _ in opener.requests if request.full_url.startswith(providers.OPENAI_BASE)]
+    assert json.loads(model[0]["messages"][1]["content"]) == {"brief": report["brief"]}
+    assert report["status"] == "partial"
+    assert "HTTP 429." in report["warnings"][0]
+    assert len(report["links"]) == 2
+    assert "https://example.org/shop-alerts" in path.with_name("review-queue.txt").read_text(encoding="utf-8")
+
+    receipt = live_audit.receipt(path)
+    assert receipt["public_case"] == "stage-cue-handoffs"
+    assert receipt["usage"]["model_calls"] == 2 and receipt["usage"]["search_calls"] == 5
+    assert receipt["usage"]["tavily_credits_reported"] == 4
+    assert receipt["warning_count"] == 1 and receipt["source_checks"]["reviewed"] == 0
+    assert all(term not in json.dumps(receipt) for term in ("https://", "HTTP 429", "fake-openai", "fake-tavily"))
+
+
 def test_refused_assessment_preserves_research_leads_without_claims(monkeypatch):
     opener = ScriptedOpener(refusal="Private provider diagnostic")
     enable_live(monkeypatch, opener)

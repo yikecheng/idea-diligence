@@ -1,0 +1,7 @@
+{
+  "title": "Stage Cue Change Handoffs",
+  "customer": "Volunteer stage managers and cue operators at small community theaters",
+  "problem": "After a rehearsal, a late lighting or sound cue change can sit in a shared note without the assigned operator confirming they saw it.",
+  "solution": "A simple mobile cue-change list with per-operator acknowledgment and a summary of the unconfirmed changes before the next rehearsal.",
+  "known": "This is a fictional, publishable brief with no participant data. The founder can recruit at most two volunteer operators for one 45-minute rehearsal simulation, using only invented cues. They want to learn whether acknowledgment reduces missed changes compared with the existing shared-note workflow. Customer demand is untested."
+}

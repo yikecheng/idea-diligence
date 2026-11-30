@@ -19,7 +19,7 @@ from idea_diligence.experiment_suggestions import FINDING_LIMIT
 from idea_diligence.intake import experiment_form_fields, idea_intake
 from idea_diligence.priorities import current_assumptions, load_priority_updates, next_priority, save_priority_update
 from idea_diligence.report import (
-    CHANGE_FIELDS, SUGGESTION_ACTIONS, SUGGESTION_STATUSES, display_plan_value,
+    CHANGE_FIELDS, EVIDENCE_SCOPE_LABELS, SUGGESTION_ACTIONS, SUGGESTION_STATUSES, display_plan_value,
     escape_markdown as plain, render_html, render_markdown,
 )
 from idea_diligence.research_ui import show_research
@@ -44,6 +44,21 @@ TEST_EFFECTS = {
     "counterexample": "This undermines the assumption the current test targets",
     "context": "Background only",
 }
+EVIDENCE_FIT = {
+    "unassessed": "Use the linked context",
+    **EVIDENCE_SCOPE_LABELS,
+}
+KEEP_LABELS = {
+    "plan_already_answers": ("Current test covers this", "supported"),
+    "insufficient_evidence": ("More evidence needed", "open"),
+    "conflicting_evidence": ("Evidence conflicts", "mixed"),
+    "evidence_out_of_scope": ("Outside this test’s scope", "open"),
+    "recruitment_limit": ("Recruitment limit", "open"),
+    "trial_started": ("Test already in progress or finished", ""),
+    "no_plan": ("No experiment to revise yet", ""),
+    "missing_assumption": ("Experiment needs an assumption", "open"),
+    "plan_needs_manual_edit": ("Review the plan manually", "open"),
+}
 
 
 def pill(label: str, tone: str = "") -> str:
@@ -57,6 +72,16 @@ def count_label(count: int, noun: str) -> str:
 
 def change_page(page: str) -> None:
     st.session_state.screen = page
+    if page == "published":
+        from idea_diligence.published_case import PUBLISHED_CASE_SLUG
+
+        st.query_params["case"] = PUBLISHED_CASE_SLUG
+    elif "case" in st.query_params:
+        del st.query_params["case"]
+
+
+def change_section(run_id: int | None, section: str) -> None:
+    st.session_state[f"section-{run_id}"] = section
 
 
 def open_analysis(report: dict, run_id: int | None) -> None:
@@ -96,6 +121,7 @@ def sidebar() -> None:
           </div>""")
         st.button("Workspace home", width="stretch", on_click=change_page, args=("home",))
         st.button("New idea", width="stretch", on_click=change_page, args=("brief",))
+        st.button("Published case", width="stretch", on_click=change_page, args=("published",))
         st.button("Evaluation lab", width="stretch", on_click=change_page, args=("evaluation",))
         st.divider()
         st.markdown("**Saved analyses**")
@@ -129,18 +155,26 @@ def home() -> None:
         </div>
         <div class="id-glyph" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       </div>""")
-    if is_visitor_demo():
-        st.info("Public demo. Your workspace is temporary. Download a decision memo or evaluation results before closing or refreshing the page.")
-    st.markdown("## Explore a case")
-    st.caption("Replay a prepared brief with real public excerpts. Each example runs without API keys.")
-    demos = list_demo_cases()
-    for index, (column, case) in enumerate(zip(st.columns(len(demos), gap="medium"), demos)):
-        with column, st.container(border=True):
-            st.markdown(f"### {plain(case['title'])}")
-            st.markdown(plain(case["description"]))
-            if st.button(f"Open {case['title']} demo", key=case["slug"], width="stretch",
-                         type="primary" if index == 0 else "secondary"):
+    demos = {case["slug"]: case for case in list_demo_cases()}
+    live_demo = demos.pop("repro-triage")
+    left, right = st.columns([1.15, 1], gap="medium")
+    with left, st.container(border=True):
+        st.markdown("### Try a decision")
+        st.markdown("Check a cited passage, then decide whether to change a researcher's next test.")
+        if st.button(f'Open {live_demo["title"]} demo', key=live_demo["slug"], type="primary", width="stretch"):
+            finish_run(load_demo_brief(live_demo["slug"]), "demo", demo_slug=live_demo["slug"])
+    with right, st.container(border=True):
+        st.markdown("### Inspect a recorded decision")
+        st.markdown("See the original plan, the evidence review, the adopted follow-up, and the run record.")
+        st.button("View published case", width="stretch", on_click=change_page, args=("published",))
+    with st.expander("More practice cases"):
+        for case in demos.values():
+            st.markdown(f"**{plain(case['title'])}**")
+            st.caption(case["description"])
+            if st.button(f'Open {case["title"]} demo', key=case["slug"]):
                 finish_run(load_demo_brief(case["slug"]), "demo", demo_slug=case["slug"])
+    if is_visitor_demo():
+        st.caption("Demo work stays in this browser session. Export a record to keep it.")
 
 
 def edit_priority(assumptions: list[dict], run_id: int) -> None:
@@ -166,23 +200,30 @@ def edit_priority(assumptions: list[dict], run_id: int) -> None:
 
 
 def show_overview(report: dict, assumptions: list[dict], workspace: dict, run_id: int | None) -> None:
-    experiment = report.get("experiment") or workspace.get("plan")
-    outcome = workspace.get("outcome") or {}
+    latest = workspace["followups"][0] if workspace["followups"] else None
+    experiment = latest["plan"] if latest else report.get("experiment") or workspace.get("plan")
+    outcome = (latest["outcome"] if latest else workspace.get("outcome")) or {}
     target = workspace["priority"]
-    if target:
-        decision = DECISION[outcome.get("decision", "undecided")]
-        focus = f'{target["id"]} · {target["current_risk"]}/25 risk · {STATUS[target["current_status"]]}'
+    if target or experiment:
+        focus = (f'{target["id"]} · {target["current_risk"]}/25 risk · {STATUS[target["current_status"]]}'
+                 if target else "Review the strength and relevance of the linked evidence.")
+        statement = target["statement"] if target else "Review the evidence before running your test."
+        if experiment:
+            version = f'Follow-up {latest["id"]}' if latest else "Original"
+            plan_status = f'{version} · {experiment["assumption_id"]} · {outcome.get("status", "planned").title()}'
+        else:
+            plan_status = "Plan your first test"
         st.html(f"""
           <div class="id-brief"><div>
             <small>CURRENT RESEARCH PRIORITY</small>
-            <h2>{h(target['statement'])}</h2>
+            <h2>{h(statement)}</h2>
             <p>{h(focus)}</p>
             </div><div class="id-brief-side">
-            <small>ORIGINAL EXPERIMENT</small><strong>{h(decision) if experiment else "Awaiting plan"}</strong>
-            <span>{h(experiment["assumption_id"] + " · " + outcome.get("status", "planned").title()) if experiment else "Plan your first test"}</span>
+            <small>ACTIVE EXPERIMENT</small><strong>{h(experiment['title']) if experiment else "Awaiting plan"}</strong>
+            <span>{h(plan_status)}</span>
           </div></div>""")
-    elif assumptions:
-        st.info("Every assumption has directional evidence in the workspace. Check its relevance and strength before acting.")
+    if run_id is not None and assumptions:
+        show_decision_review(report, assumptions, workspace, run_id)
     left, right = st.columns([1.65, 1], gap="large")
     with left:
         st.subheader("Assumption map")
@@ -254,30 +295,55 @@ def save_and_refresh(operation, *args, **kwargs) -> None:
         st.rerun()
 
 
-def show_experiment_suggestion(item: dict, run_id: int, location: str) -> None:
+def show_experiment_suggestion(item: dict, run_id: int, location: str, *, compact: bool = False) -> None:
     evidence = item["evidence"]
     with st.container(border=True):
         st.markdown(f"#### {SUGGESTION_ACTIONS[item['action']]}")
         st.caption(f"Suggestion {item['id']} · {SUGGESTION_STATUSES[item['status']]}")
+        if label := KEEP_LABELS.get(item.get("reason_code")):
+            st.html(pill(*label))
         st.markdown(plain(item["reason"]))
-        st.caption(f"Evidence · {evidence['assumption_id']} · {evidence['source_id']} · {evidence['title']}")
-        if urlsplit(evidence["url"]).scheme in ("https", "http"):
-            st.link_button("Open cited evidence", evidence["url"])
+        if not compact:
+            st.caption(f"Evidence · {evidence['assumption_id']} · {evidence['source_id']} · {evidence['title']}")
+            if urlsplit(evidence["url"]).scheme in ("https", "http"):
+                st.link_button("Open cited evidence", evidence["url"])
         if finding := evidence.get("confirmed_finding"):
             st.markdown(f"**Confirmed finding** — {plain(finding)}")
         if item["changes"]:
             st.markdown("**What would change**")
         for change in item["changes"]:
             field = change["field"]
-            st.markdown(f"**{CHANGE_FIELDS[field]}**")
-            before, after = st.columns(2)
-            with before:
+            before = display_plan_value(field, change["before"])
+            after = display_plan_value(field, change["after"])
+            field_name = CHANGE_FIELDS[field]
+            if compact and field == "procedure" and after.endswith(f"\n\n{before}"):
+                added = after.removesuffix(f"\n\n{before}")
+                st.markdown("**Add to the procedure**")
+                st.markdown(plain(added))
+                with st.expander("Compare the full procedure"):
+                    st.caption("Current")
+                    st.markdown(plain(before))
+                    st.caption("Suggested")
+                    st.markdown(plain(after))
+            elif compact:
+                st.markdown(f"**{field_name}**")
                 st.caption("Current")
-                st.markdown(plain(display_plan_value(field, change["before"])))
-            with after:
+                st.markdown(plain(before))
                 st.caption("Suggested")
-                st.markdown(plain(display_plan_value(field, change["after"])))
+                st.markdown(plain(after))
+            else:
+                st.markdown(f"**{field_name}**")
+                left, right = st.columns(2)
+                with left:
+                    st.caption("Current")
+                    st.markdown(plain(before))
+                with right:
+                    st.caption("Suggested")
+                    st.markdown(plain(after))
             st.caption(f"Why · {change['reason']}")
+        if item["changes"] and item.get("before") and item.get("after"):
+            if item["before"]["threshold"] == item["after"]["threshold"]:
+                st.caption("The decision threshold is unchanged.")
         if item["resolution_reason"]:
             st.caption(item["resolution_reason"])
         if item["status"] == "applied":
@@ -290,6 +356,90 @@ def show_experiment_suggestion(item: dict, run_id: int, location: str) -> None:
             with keep:
                 if st.button("Keep current plan", key=f"keep-{location}-{run_id}-{item['id']}"):
                     save_and_refresh(resolve_experiment_suggestion, run_id, item["id"], "dismiss")
+
+
+def evidence_review_fields(review: dict | None, suggestion: dict | None) -> dict:
+    values = suggestion["review_input"] if suggestion else {}
+    note = st.text_area("Review note (optional)", value=review["note"] if review else "", max_chars=2000)
+    fit = st.selectbox("Fit to this experiment", list(EVIDENCE_FIT),
+                       index=list(EVIDENCE_FIT).index(values.get("evidence_fit", "unassessed")),
+                       format_func=EVIDENCE_FIT.get,
+                       help="Source facts can match one market or workflow and still be out of scope here.")
+    effect = st.selectbox("Effect on the experiment (optional)", list(TEST_EFFECTS),
+                          index=list(TEST_EFFECTS).index(values.get("effect", "auto")), format_func=TEST_EFFECTS.get)
+    finding = st.text_input("Verified finding (optional)", value=values.get("finding", ""), max_chars=FINDING_LIMIT,
+                            placeholder="The specific fact you verified on the page")
+    participant_limit = st.number_input("Participants you can recruit (optional)", min_value=1, max_value=1_000_000,
+                                        value=values.get("participant_limit"), step=1)
+    return {"note": note, "evidence_fit": fit, "effect": effect, "finding": finding,
+            "participant_limit": participant_limit}
+
+
+def show_decision_review(report: dict, assumptions: list[dict], workspace: dict, run_id: int) -> None:
+    sources = {row["id"]: row for row in report["sources"]}
+    by_assumption = {row["id"]: row for row in assumptions}
+    links = {(row["assumption_id"], row["source_id"]): row for row in report["links"]
+             if row["assumption_id"] in by_assumption and row["source_id"] in sources}
+    if not links:
+        with st.container(border=True):
+            st.markdown("### Review the next decision")
+            st.markdown("Find or attach a source that could change an experiment.")
+            st.button("Find or attach evidence", key=f"next-find-evidence-{run_id}", on_click=change_section,
+                      args=(run_id, "Research"))
+        return
+    reviews = {(row["assumption_id"], row["source_id"]): row for row in workspace["reviews"]}
+    suggestions = {}
+    for row in workspace["suggestions"]:
+        evidence = row["evidence"]
+        suggestions.setdefault((evidence["assumption_id"], evidence["source_id"]), row)
+    latest_review = next(iter(suggestions), None)
+    ranked = sorted(links, key=lambda pair: (
+        pair not in suggestions or suggestions[pair]["status"] != "proposed",
+        not by_assumption[pair[0]]["pending_addition"] or pair in reviews, pair != latest_review,
+        pair in reviews, sources[pair[1]]["kind"] != "page_excerpt", links[pair]["stance"] != "challenges",
+        -by_assumption[pair[0]]["current_risk"],
+    ))
+    st.subheader("Review the next decision")
+    key = f"decision-source-{run_id}"
+    if st.session_state.get(key) not in links:
+        st.session_state[key] = ranked[0]
+    selection = st.selectbox("Evidence to review", list(links), key=key,
+                             format_func=lambda pair: f'{sources[pair[1]]["title"]} · {pair[0]}') if len(links) > 1 else ranked[0]
+    aid, sid = selection
+    row, source, link = by_assumption[aid], sources[sid], links[selection]
+    review, suggestion = reviews.get(selection), suggestions.get(selection)
+    proof, decision = st.columns([1, 1], gap="large")
+    with proof, st.container(border=True):
+        st.markdown(f'#### {plain(source["title"])}')
+        status = REVIEW[review["verdict"]] if review else "Awaiting review"
+        label = f'{aid} · {row["category"].title()}'
+        st.html(f'<div class="id-card-meta">{pill(label)}{pill(status)}</div>')
+        st.caption(row["statement"])
+        source_passage(source)
+        if link.get("reason"):
+            st.markdown(f'**Why this was linked** — {plain(link["reason"])}')
+        if row["category"] == "defensibility":
+            st.caption("An existing feature can challenge novelty. Customer preference and demand still need their own test.")
+        with st.form(f"decision-review-{run_id}-{aid}-{sid}"):
+            with st.expander("Review details (optional)"):
+                options = evidence_review_fields(review, suggestion)
+            confirm, question, exclude = st.columns([1.4, 1, 1])
+            if confirm.form_submit_button("Confirm evidence", type="primary" if not review else "secondary"):
+                save_and_refresh(save_evidence_review, run_id, aid, sid, "accept", **options)
+            if question.form_submit_button("Question link"):
+                save_and_refresh(save_evidence_review, run_id, aid, sid, "question", options["note"])
+            if exclude.form_submit_button("Exclude link"):
+                save_and_refresh(save_evidence_review, run_id, aid, sid, "exclude", options["note"])
+    with decision:
+        if suggestion and review and review["verdict"] == "accept":
+            show_experiment_suggestion(suggestion, run_id, "overview", compact=True)
+        else:
+            with st.container(border=True):
+                st.markdown("#### Experiment recommendation")
+                st.markdown("Confirm the passage on the left to see whether it changes the current test.")
+                st.caption("Any change requires your approval.")
+        st.button("View experiment plans", key=f"decision-experiment-{run_id}", on_click=change_section,
+                  args=(run_id, "Experiment"))
 
 
 def show_evidence(report: dict, assumptions: list[dict], workspace: dict, run_id: int | None) -> None:
@@ -343,21 +493,10 @@ def show_evidence(report: dict, assumptions: list[dict], workspace: dict, run_id
                             verdict = st.selectbox("Your judgment", EVIDENCE_VERDICTS,
                                                    index=EVIDENCE_VERDICTS.index(review["verdict"]) if review else None,
                                                    format_func=REVIEW.get, placeholder="Choose a judgment")
-                            note = st.text_area("Review note (optional)", value=review["note"] if review else "",
-                                                max_chars=2000)
                             st.caption("Accepting the link checks whether the next experiment should change.")
-                            values = suggestion["review_input"] if suggestion else {}
-                            effect = st.selectbox(
-                                "Effect on the experiment (optional)", list(TEST_EFFECTS),
-                                index=list(TEST_EFFECTS).index(values.get("effect", "auto")), format_func=TEST_EFFECTS.get)
-                            finding = st.text_input("Verified finding (optional)", value=values.get("finding", ""),
-                                                    max_chars=FINDING_LIMIT, placeholder="The specific fact you verified on the page")
-                            participant_limit = st.number_input(
-                                "Participants you can recruit (optional)", min_value=1, max_value=1_000_000,
-                                value=values.get("participant_limit"), step=1)
+                            options = evidence_review_fields(review, suggestion)
                             if st.form_submit_button("Save evidence review", type="primary"):
-                                save_and_refresh(save_evidence_review, run_id, selected, source_id, verdict, note,
-                                                 effect=effect, finding=finding, participant_limit=participant_limit)
+                                save_and_refresh(save_evidence_review, run_id, selected, source_id, verdict, **options)
             if run_id is not None and suggestion and review and review["verdict"] == "accept":
                 show_experiment_suggestion(suggestion, run_id, "evidence")
     linked_ids = {link["source_id"] for link in report["links"]}
@@ -602,7 +741,10 @@ def main() -> None:
     sidebar()
     if flash := st.session_state.pop("flash", None):
         st.toast(flash)
-    screen = st.session_state.get("screen", "home")
+    from idea_diligence.published_case import PUBLISHED_CASE_SLUG, show_published_case
+
+    default_screen = "published" if st.query_params.get("case") == PUBLISHED_CASE_SLUG else "home"
+    screen = st.session_state.get("screen", default_screen)
     if screen == "analysis" and (report := st.session_state.get("report")):
         analysis_page(report, st.session_state.get("run_id"))
     elif screen == "brief":
@@ -610,6 +752,8 @@ def main() -> None:
                     visitor_demo=is_visitor_demo())
     elif screen == "evaluation":
         show_evaluation()
+    elif screen == "published":
+        show_published_case()
     else:
         home()
 

@@ -29,3 +29,22 @@ def test_public_demo_separates_browser_sessions(monkeypatch, tmp_path):
     next(button for button in second.button if button.label == "New idea").click().run()
     assert all("AI research" not in item.options for item in second.radio)
     assert [row[2] for row in recent_runs(private_db)] == ["Private research"]
+
+
+def test_public_case_link_opens_read_only_archive(monkeypatch, tmp_path):
+    private_db = tmp_path / "private.sqlite3"
+    monkeypatch.setenv("IDEA_DILIGENCE_DB", str(private_db))
+    direct = AppTest.from_file(str(ENTRYPOINT))
+    direct.query_params["case"] = "binder"
+    direct.run()
+    assert not direct.exception
+    assert any("Read-only" in caption.value for caption in direct.caption)
+    assert any(button.proto.label == "Download published case (JSON)" for button in direct.get("download_button"))
+    home = next(button for button in direct.button if button.label == "Workspace home")
+    home.click().run()
+    assert "case" not in direct.query_params
+    next(button for button in direct.button if button.label == "View published case").click().run()
+    assert direct.query_params["case"] == ["binder"]
+    assert not direct.exception
+    assert not any(item.label == "Saved analysis" for item in direct.selectbox)
+    assert not private_db.exists()

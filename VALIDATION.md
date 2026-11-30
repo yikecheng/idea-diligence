@@ -1,5 +1,12 @@
 # Validation
 
+## Decision workflow and public case · November 30, 2026
+
+- Replayed the Binder review and adoption without leaving Overview. Checked that confirming evidence proposes a plan, adopting it updates the active experiment, and the original stays selectable.
+- Exercised explicit keep reasons and held-out guardrail cases for mismatched scope, insufficient or conflicting evidence, an existing procedure that covers the finding, and participant limits. Replayed all ten earlier founder workspaces against the updated policy. Those workspaces contain simulated founder inputs.
+- Published a curated browser rehearsal with a direct link, public Binder source, before/after protocol, decisions, and run history. The verification command checks the record and reproduces the adoption in an isolated database with zero provider calls. [Published case](https://idea-diligence.streamlit.app/?case=binder) · [Verification instructions](docs/PUBLISHED_BINDER_CASE.md)
+- Verified the provider audit's readiness check and scripted rate-limit path on a new fictional brief. Both credentials were unavailable in the test environment. The run stopped before a provider request, so live model/search quality, latency and cost remain unmeasured. [Provider audit](docs/LIVE_PROVIDER_AUDIT.md)
+
 ## Final evidence · November 30, 2026
 
 ### Completed masked comparison

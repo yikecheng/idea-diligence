@@ -60,7 +60,7 @@ def _status(stances: set[str]) -> str:
 
 def effective_assumptions(report: dict, reviews: list[dict]) -> list[dict]:
     """Add evidence-review counts and a direction based on accepted links only."""
-    lookup = {(review["assumption_id"], review["source_id"]): review["verdict"] for review in reviews}
+    lookup = {(review["assumption_id"], review["source_id"]): review for review in reviews}
     result = []
     for assumption in report.get("assumptions", []):
         assumption_id = assumption["id"]
@@ -69,10 +69,15 @@ def effective_assumptions(report: dict, reviews: list[dict]) -> list[dict]:
         for link in report.get("links", []):
             if link["assumption_id"] != assumption_id:
                 continue
-            verdict = lookup.get((assumption_id, link["source_id"]), "unreviewed")
+            review = lookup.get((assumption_id, link["source_id"]), {})
+            verdict = review.get("verdict", "unreviewed")
             tallies[verdict] += 1
             if verdict == "accept":
-                accepted_stances.add(link["stance"])
+                fit = review.get("evidence_fit")
+                if fit == "different_context":
+                    accepted_stances.add("context")
+                elif fit != "unrelated":
+                    accepted_stances.add(link["stance"])
         reviewed = sum(tallies[key] for key in EVIDENCE_VERDICTS)
         result.append({
             **assumption,

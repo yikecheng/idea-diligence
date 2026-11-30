@@ -1,7 +1,7 @@
-"""Run the public workspace, including publisher search and evidence review.
+"""Run the public workspace, including the published Binder case.
 
-Keep the review, proposed experiment, and decision history in a separate
-temporary database for each browser session. Run trace can export that history.
+Private decisions use a separate temporary database for each browser session.
+The published case reads only the checked-in, public evidence artifact.
 """
 
 from pathlib import Path

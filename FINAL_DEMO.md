@@ -1,6 +1,6 @@
 # Idea Diligence final demo · 3:30
 
-Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home** before you start recording. If Streamlit says the app is asleep, click **Yes, get this app back up!** and wait for **Research Reproduction Triage**. If the hosted build is still updating, run `python -m streamlit run streamlit_app.py --server.address 127.0.0.1` from the repository to record the same public-session workflow locally. Keep `idea_diligence/engine.py` open at `_validated_links`. Use a fresh session so the requested follow-up starts unsaved.
+Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home** before you start recording. If Streamlit says the app is asleep, click **Yes, get this app back up!** and wait for **Open Research Reproduction Triage demo**. If the hosted build is still updating, run `python -m streamlit run streamlit_app.py --server.address 127.0.0.1` from the repository to record the same public workflow locally. Use a fresh session so the follow-up starts unsaved.
 
 ## 0:00–0:25 · The problem
 
@@ -10,32 +10,32 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 ## 0:25–1:05 · Evidence behind a decision
 
-**Clicks** — **Open Research Reproduction Triage demo** → point to **Current research priority** → **Evidence** → **A2 · Defensibility** → find **Binder · Get started**. Open its **Review this link** → **Your judgment** → **Accept link** → **Save evidence review**. Leave the optional fields as they are.
+**Clicks** — **Open Research Reproduction Triage demo** → stay in **Overview**. In **Review the next decision**, the Binder passage should be selected. Point to **Current research priority**, **Active experiment**, and the Binder quote. Click **Confirm evidence**. Leave the optional review details closed.
 
-“When the code from a paper fails, could a report help researchers figure out what to do next? The example starts with the idea that shareable execution might stand out. Binder already shares runnable repositories by link. Code Ocean packages code and its environment together. I can read the passages and save my judgment. What’s still open is whether the report helps researchers troubleshoot.”
+“When the code from a paper fails, could a report help researchers figure out what to do next? We thought shareable execution might stand out. This quote shows that Binder already lets people share a runnable repository. So the question I still want to test is whether the report helps researchers troubleshoot.”
 
 ## 1:05–1:52 · Show the revised test
 
-**Clicks** — Stay on **Evidence**. Below the Binder card, find **Refine the current experiment**. Point to **What would change**, the **Current** and **Suggested** procedure, and **Why**. Click **Use suggested follow-up** → **Experiment**. In **View test plan**, the new **Follow-up 1** should be selected. The **Original** remains in the menu.
+**Clicks** — On the right, point at **Refine the current experiment** and **Add to the procedure**. If there is time, open **Compare the full procedure**. Click **Use suggested follow-up** and point to **Active experiment · Follow-up 1**. **View experiment plans** opens the version menu. Both **Follow-up 1** and **Original** are available.
 
 “As soon as I confirm that source, the app tells me exactly what it would change. Binder already has shareable execution. So give both groups that capability and vary whether they get the failure report. That way, a faster answer is more likely to come from the report itself. The success rule stays the same. I can save this as the next test, and I can still pull up the original.”
 
-## 1:52–2:43 · Show the result and its limits
+## 1:52–2:25 · Show a reason to keep the plan
 
-**Clicks** — Sidebar **Evaluation lab** → **Show completed internal comparison** → point to the score columns → scroll to **Decision before and after** and **Proxy preference**.
+**Clicks** — Return to **Overview** if you opened **Experiment**. In **Evidence to review**, select **ReproScout · Project README · A1**. Click **Confirm evidence**. Point to **Keep the current experiment** and **More evidence needed**. The active follow-up stays the same.
 
-“I froze the main question and the starting plan, which was to ask six researchers if a sample looked useful. All three methods got the same sources and word limit. The reviewer and founder proxy were AI. Idea Diligence got eight out of ten for experiment design versus seven for the standard answer. Both got full marks for source grounding. The standard answer scored two out of two on the original question and mine scored one. The proxy preferred the standard answer. So the revision measures speed and correctness separately.”
+“I can also confirm a source and keep the plan. This page tells me that the product exists. I still need the comparison to know whether the report helps people choose the right next action. The reason stays visible next to the source.”
 
-## 2:43–3:20 · Engineering and what remains
+## 2:25–3:15 · Engineering and the record
 
-**Screen** — Switch to `_validated_links`. Point at the source ID check and the rule that keeps snippets contextual. Return to the saved case through **Saved analyses** if needed, then open **Run trace** to show the call counts and recorded evidence review.
+**Clicks** — Open **Run trace**. Point to the evidence review, suggestion, and resolution events and to **Download run record (JSON)**. Then click **Published case** in the sidebar. Show the original and adopted comparison and the downloadable record.
 
-“The app checks the source and uses rules to decide whether the test needs a change. This demo needs zero model calls. Here in Run trace you can see the evidence review, the recommendation, and my decision to use it. I can download the whole record, including failed searches and any results I record after running the test.”
+“The review and the adoption are two separate saves. The original plan stays available and the history tells you why the next one changed. This demo uses a curated case, so it makes zero model calls. The published case is the record of an earlier browser rehearsal. It shows the original plan, the quote, the follow-up, and the steps that got us there.”
 
-## 3:20–3:30 · Handoff
+## 3:15–3:30 · Handoff
 
-**Screen** — **Overview** → point to **Download decision memo**.
+**Screen** — Stay on **Published case**.
 
-“The next check is a real founder comparison. Download your memo before leaving the temporary browser session.”
+“The follow-up is ready to run. The next thing I want to learn is whether a real founder makes a better decision with this workflow.”
 
 The December 3 video is due by class. The repository is due by 6 p.m. Eastern. Test the video link as a signed-out viewer and submit the link alongside the repository through the class instructions. [Study protocol](docs/ONE_CASE_PROTOCOL.md)

@@ -22,7 +22,7 @@
 
 .id-hero {
   position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center;
-  min-height: 20.1rem; padding: clamp(2rem, 5vw, 4.5rem); margin: 0 0 1.2rem; border-radius: .9rem;
+  min-height: 17.5rem; padding: clamp(2rem, 4vw, 4rem); margin: 0 0 .8rem; border-radius: .9rem;
   background: linear-gradient(115deg, #132631 0%, #173640 55%, #214c47 100%); color: #f9fbfc;
 }
 .id-hero-content { position: relative; z-index: 2; width: min(100%, 38rem); }
@@ -50,14 +50,14 @@
 .id-case-head h1 { margin: .65rem 0 .55rem; color: var(--id-ink); font-size: clamp(2.4rem, 4.2vw, 3.45rem); }
 .id-case-head p { margin: 0; color: var(--id-muted); font-size: .9rem; }
 
-.id-brief { margin: .15rem 0 .75rem; display: grid; grid-template-columns: minmax(0,1fr) 12rem;
+.id-brief { margin: .15rem 0 .6rem; display: grid; grid-template-columns: minmax(0,1fr) minmax(12rem, .46fr);
   gap: 1.5rem; background: #17343d; color: #f2fbfa; padding: 1.5rem 1.65rem; border-radius: .7rem; }
 .id-brief small { color: #b6d5cc; letter-spacing: .115em; font-size: .7rem; font-weight: 700; }
 .id-brief h2 { color: #fff; margin: .42rem 0 .6rem; padding: 0; font: 400 1.72rem/1.25 var(--id-display); }
 .id-brief p { color: #d5e7e1; margin: 0; }
 .id-brief-side { display: flex; flex-direction: column; justify-content: center; gap: .4rem;
                  border-left: 1px solid #628079; padding-left: 1.4rem; }
-.id-brief-side strong { font-size: 1.27rem; }
+.id-brief-side strong { font-size: 1.11rem; line-height: 1.34; overflow-wrap: anywhere; }
 .id-brief-side span { color: #d5e7e1; font-size: .88rem; }
 
 .id-row-meta, .id-card-meta { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
