@@ -38,6 +38,38 @@ def current_priority(app):
     return next(item.proto.body for item in app.get("html") if "CURRENT RESEARCH PRIORITY" in item.proto.body)
 
 
+def test_publisher_candidate_from_empty_hn_can_be_attached_as_context(monkeypatch, tmp_path):
+    database = tmp_path / "publisher.sqlite3"
+    source_url = "https://library.example.edu/docs/room-booking"
+    passage = "Reserve a study room online before your group arrives."
+    monkeypatch.setenv("IDEA_DILIGENCE_DB", str(database))
+    monkeypatch.setattr("idea_diligence.discovery.search_discussions", lambda _query: [])
+    monkeypatch.setattr("idea_diligence.discovery._web_hits", lambda *_args: [
+        {"url": source_url, "title": "Room booking | University Library"},
+        {"url": "https://docs.google.com/forms/example", "title": "Room booking form"},
+    ])
+    monkeypatch.setattr("idea_diligence.discovery.fetch_source_excerpt", lambda url, query, **kwargs: {
+        "url": url, "kind": "primary_source_candidate", "title": "Room booking",
+        "passage": passage, "retrieved_at": "2026-11-30",
+    })
+    app = AppTest.from_file(str(APP)).run()
+    click(app, "Open Catch Me Up on Anything demo")
+    [(run_id, _, _, _)] = recent_runs(database)
+    section(app, run_id, "Research")
+    widget(app.text_input, "Public search terms").set_value("room booking")
+    click(app, "Search and save round")
+    [record] = load_research(run_id, database)["rounds"]
+    assert record["result_count"] == 0
+    assert record["discovery"]["fallback"]["reason"] == "no_discussion_results"
+    assert len(record["discovery"]["candidates"]) == 1
+    widget(app.selectbox, "Link to assumption").select("A1")
+    click(app, "Attach this passage for review")
+    research = load_research(run_id, database)
+    assert research["sources"][0]["passage"] == passage
+    assert research["links"][0]["stance"] == "context"
+    assert not load_workspace(run_id, database)["reviews"]
+
+
 def test_founder_revisits_a_saved_run_after_new_evidence(monkeypatch, tmp_path):
     database = tmp_path / "idea-diligence.sqlite3"
     monkeypatch.setenv("IDEA_DILIGENCE_DB", str(database))
@@ -49,7 +81,7 @@ def test_founder_revisits_a_saved_run_after_new_evidence(monkeypatch, tmp_path):
         return [{"title": "Audio briefing discussion", "url": "https://news.ycombinator.com/item?id=115500",
                  "passage": "Hacker News discussion · 2 comments", "retrieved_at": "2026-11-18"}]
 
-    monkeypatch.setattr("idea_diligence.research_ui.search_discussions", search)
+    monkeypatch.setattr("idea_diligence.discovery.search_discussions", search)
     first_visit = AppTest.from_file(str(APP)).run()
     click(first_visit, "Open Catch Me Up on Anything demo")
     [(run_id, _, _, _)] = recent_runs(database)

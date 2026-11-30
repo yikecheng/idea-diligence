@@ -49,7 +49,7 @@ def test_curated_workspace_is_reproducible_and_persisted(monkeypatch, tmp_path):
 def test_local_intake_research_does_not_use_demo_data(monkeypatch, tmp_path):
     database = tmp_path / "runs.sqlite3"
     monkeypatch.setenv("IDEA_DILIGENCE_DB", str(database))
-    monkeypatch.setattr("idea_diligence.intake.search_discussions", lambda terms: [
+    monkeypatch.setattr("idea_diligence.discovery.search_discussions", lambda terms: [
         {"title": f"Public discussion about {terms}", "url": "https://news.ycombinator.com/item?id=112233",
          "passage": "Hacker News · 2 comments", "kind": "discussion_lead", "retrieved_at": "2026-11-18"}
     ])
@@ -59,7 +59,7 @@ def test_local_intake_research_does_not_use_demo_data(monkeypatch, tmp_path):
     assert app.error and "title" in app.error[0].value
 
     next(field for field in app.text_input if field.label == "Public search terms").set_value("Study room booking")
-    click(app, "Search Hacker News")
+    click(app, "Search public sources")
     app.text_input(key="draft-0:title").set_value("Study Room Watch")
     app.text_input(key="draft-0:customer").set_value("Students booking group rooms after class")
     app.text_area(key="draft-0:problem").set_value("Group rooms fill before students find a usable time.")

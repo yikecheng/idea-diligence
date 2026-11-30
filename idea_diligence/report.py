@@ -152,6 +152,15 @@ def _followups(workspace: dict) -> list[dict]:
     return list(reversed(workspace.get("followups", [])))
 
 
+def _publisher_rounds(report: dict, workspace: dict):
+    if intake := report.get("intake_discovery"):
+        if intake["fallback"]["triggered"]:
+            yield intake["query"], intake
+    for round_ in reversed(workspace.get("rounds", [])):
+        if (search := round_.get("discovery")) and search["fallback"]["triggered"]:
+            yield round_["query"], search
+
+
 def render_markdown(report: dict, workspace: dict | None = None) -> str:
     plain = escape_markdown
     workspace = workspace or {}
@@ -223,6 +232,14 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
         for record in reversed(rounds):
             lines.append(f"- {plain(record['query'])} · {record['result_count']} results"
                          f" · {record['added_count']} new · {plain(record['created_at'])}")
+    if discoveries := list(_publisher_rounds(report, workspace)):
+        lines += ["", "## Publisher candidates awaiting review", ""]
+        for query, search in discoveries:
+            lines.append(f"**{plain(query)}** · Mwmbl · {len(search['candidates'])} candidates")
+            for candidate in search["candidates"]:
+                if url := _web_url(candidate["url"]):
+                    label = "Page passage available" if candidate.get("passage") else "Link only"
+                    lines.append(f"- [{plain(candidate['title'])}](<{url}>) · {label}")
     if leads:
         lines += ["", "## Unlinked research leads", ""]
         for source in leads:
@@ -309,6 +326,17 @@ def _html_workspace(report: dict, workspace: dict) -> tuple[str, str]:
         items = "".join(f'<li>{_html(row["query"])} · {row["result_count"]} results · {row["added_count"]} new'
                         f' · {_html(row["created_at"])}</li>' for row in reversed(rounds))
         sections.append(f'<section><h2>Follow-up search history</h2><ul>{items}</ul></section>')
+    if discoveries := list(_publisher_rounds(report, workspace)):
+        items = []
+        for query, search in discoveries:
+            items.append(f'<p><strong>{_html(query)}</strong> · Mwmbl · {len(search["candidates"])} candidates</p><ul>')
+            for candidate in search["candidates"]:
+                if url := _web_url(candidate["url"]):
+                    label = "Page passage available" if candidate.get("passage") else "Link only"
+                    items.append(f'<li><a href="{_html(url)}" rel="noopener noreferrer">{_html(candidate["title"])}</a>'
+                                 f' · {label}</li>')
+            items.append("</ul>")
+        sections.append('<section><h2>Publisher candidates awaiting review</h2>' + "".join(items) + '</section>')
     if audit := list(_source_audit(workspace)):
         items = "".join(f"<li>{_html(item)}</li>" for item in audit)
         sections.append(f'<section><h2>Source and decision audit</h2><ul>{items}</ul></section>')

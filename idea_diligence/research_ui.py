@@ -2,9 +2,46 @@
 
 import streamlit as st
 
-from .public_search import PublicSearchError, search_discussions
+from .discovery import FALLBACK_REASONS, discover_public_sources
+from .public_search import PublicSearchError
 from .report import escape_markdown as plain
 from .storage import MAX_RESEARCH_ROUNDS, add_founder_evidence, append_research_round
+
+
+LEAD_RELEVANCE = {"topic_match": "Topic match", "adjacent": "Related terms", "off_topic": "Low title match"}
+
+
+def show_discovery(discovery: dict, key: str, *, run_id: int | None = None, assumptions=(), save=None) -> None:
+    fallback = discovery["fallback"]
+    if not fallback["triggered"]:
+        st.caption(FALLBACK_REASONS[fallback["reason"]])
+        return
+    st.caption(FALLBACK_REASONS[fallback["reason"]] + " Looked for publisher pages through Mwmbl.")
+    for attempt in fallback["attempts"]:
+        if attempt.get("error"):
+            st.caption(attempt["error"])
+    candidates = discovery["candidates"]
+    if not candidates:
+        st.info("The public web search found no suitable candidates. Try naming the topic more specifically or attach a source you checked.")
+        return
+    st.markdown("**Publisher page candidates**")
+    st.caption("Check the publisher and the passage before connecting it to an assumption.")
+    for index, candidate in enumerate(candidates):
+        with st.container(border=True):
+            st.markdown(f"**{plain(candidate['title'])}**")
+            st.caption(candidate["publisher_hint"])
+            st.link_button("Open publisher page", candidate["url"])
+            if passage := candidate.get("passage"):
+                st.caption("Passage retrieved from the page")
+                st.text(passage)
+                if run_id is not None and assumptions:
+                    with st.form(f"{key}-{index}-attach"):
+                        target = st.selectbox("Link to assumption", [row["id"] for row in assumptions])
+                        if st.form_submit_button("Attach this passage for review"):
+                            save(add_founder_evidence, run_id, target, candidate["title"], candidate["url"], passage,
+                                 "context", "Found through public web search. Review the source and its relevance.")
+            else:
+                st.caption("Link only. The search provider’s listing is available, but no page passage was retrieved.")
 
 
 def show_research(
@@ -19,8 +56,8 @@ def show_research(
     rounds = research["rounds"]
     left, right = st.columns(2, gap="large")
     with left, st.container(border=True):
-        st.markdown("### Find public leads")
-        st.caption("Search Hacker News for alternatives or discussions. Search sends the query you enter to Algolia.")
+        st.markdown("### Find public sources")
+        st.caption("Search Hacker News first. When results are absent or weak, the same public keywords go to Mwmbl to find publisher pages.")
         if len(rounds) >= MAX_RESEARCH_ROUNDS:
             st.info("This analysis has reached its limit of public search rounds.")
         else:
@@ -30,12 +67,12 @@ def show_research(
                 search = st.form_submit_button("Search and save round", type="primary")
             if search:
                 try:
-                    with st.spinner("Searching Hacker News…"):
-                        leads = search_discussions(query)
+                    with st.spinner("Searching public discussions and looking for publisher pages if needed…"):
+                        discovery = discover_public_sources(query)
                 except PublicSearchError as error:
                     st.error(str(error))
                 else:
-                    save(append_research_round, run_id, query, leads)
+                    save(append_research_round, run_id, discovery["query"], discovery["leads"], discovery=discovery)
     with right, st.container(border=True):
         st.markdown("### Attach an excerpt")
         st.caption("Paste the relevant passage and its URL. Review it in Evidence before making a judgment.")
@@ -59,14 +96,24 @@ def show_research(
             st.info("An assumption map is required to attach excerpts.")
 
     st.subheader("Search history")
-    if not rounds:
+    if intake := report.get("intake_discovery"):
+        with st.expander(f'{intake["query"]} · Search during intake'):
+            show_discovery(intake, f"initial-{run_id}", run_id=run_id, assumptions=report["assumptions"], save=save)
+    if not (rounds or intake):
         st.caption("Your new searches will appear here, including searches with zero results.")
     for index, round_ in enumerate(rounds):
         summary = f'{round_["query"]} · {round_["result_count"]} results · {round_["added_count"]} new'
         with st.expander(summary, expanded=index == 0):
             st.caption(f'{round_["created_at"]} · Hacker News Search')
             if not round_["results"]:
-                st.info("No links were returned for this search. Try a different phrase.")
+                st.caption("No Hacker News discussions returned.")
+            discovered = round_.get("discovery")
+            checks = {row["url"]: row["relevance"] for row in discovered["lead_checks"]} if discovered else {}
             for source in round_["results"]:
                 st.markdown(f"**{plain(source['title'])}**")
+                if source["url"] in checks:
+                    st.caption(LEAD_RELEVANCE[checks[source["url"]]])
                 show_source(source)
+            if discovered:
+                show_discovery(discovered, f'{run_id}-{round_["id"]}', run_id=run_id,
+                               assumptions=report["assumptions"], save=save)

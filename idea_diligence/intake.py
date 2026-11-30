@@ -2,10 +2,12 @@
 
 import streamlit as st
 
+from .discovery import discover_public_sources
 from .engine import CATEGORIES, live_available
 from .local_analysis import build_local_analysis
-from .public_search import PublicSearchError, search_discussions
+from .public_search import PublicSearchError
 from .report import escape_markdown
+from .research_ui import show_discovery
 
 FIELDS = (
     ("title", "Idea name", "How should we refer to this idea?", 120),
@@ -30,30 +32,29 @@ def brief_fields(prefix: str) -> dict:
 
 def public_leads(draft: str) -> dict:
     state_key = f"{draft}:research"
-    with st.expander("Find public discussion leads"):
-        st.caption("Only the search words below go to Hacker News Search. Use a public topic, such as podcast discovery or room booking.")
+    with st.expander("Find public sources"):
+        st.caption("Use public keywords. Searches start on Hacker News and fall back to Mwmbl for publisher pages when coverage is weak.")
         with st.form(f"{draft}:find-leads"):
             query = st.text_input("Public search terms", max_chars=120)
-            submitted = st.form_submit_button("Search Hacker News")
+            submitted = st.form_submit_button("Search public sources")
         if submitted:
-            with st.spinner("Searching current Hacker News results…"):
+            with st.spinner("Searching public discussions and publisher pages…"):
                 try:
-                    leads = search_discussions(query)
+                    result = discover_public_sources(query)
                 except PublicSearchError as error:
                     st.warning(str(error))
                 else:
-                    st.session_state[state_key] = {"query": " ".join(query.split()), "leads": leads}
+                    st.session_state[state_key] = result
         result = st.session_state.get(state_key, {})
         if result:
             leads = result["leads"]
-            st.caption(f'{len(leads)} results for “{result["query"]}”. The discussion titles are leads to investigate.')
-            if not leads:
-                st.info("Try a broader term. You can save your analysis with zero search results.")
+            st.caption(f'{len(leads)} Hacker News results for “{result["query"]}”.')
             for lead in leads:
                 st.markdown(f"**{escape_markdown(lead['title'])}**")
                 st.caption(lead["passage"])
                 st.link_button("Open HN discussion", lead["url"])
-            if st.button("Clear these leads", key=f"{draft}:clear"):
+            show_discovery(result, draft)
+            if st.button("Clear these results", key=f"{draft}:clear"):
                 del st.session_state[state_key]
                 st.rerun()
         return result
@@ -146,6 +147,8 @@ def local_workspace(on_report) -> None:
         except ValueError as error:
             st.error(str(error))
         else:
+            if leads:
+                report["intake_discovery"] = {key: value for key, value in leads.items() if key != "leads"}
             st.session_state.pop(f"{draft}:research", None)
             st.session_state["draft-sequence"] = st.session_state.get("draft-sequence", 0) + 1
             on_report(report)

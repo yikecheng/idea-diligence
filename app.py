@@ -11,6 +11,7 @@ from idea_diligence.decision import (
     EVIDENCE_VERDICTS, OUTCOME_DECISIONS, OUTCOME_PROVENANCE_LABELS, OUTCOME_STATUSES,
     count_rule_text, outcome_assessment,
 )
+from idea_diligence.discovery import FALLBACK_REASONS
 from idea_diligence.engine import list_demo_cases, load_demo_brief, run_analysis
 from idea_diligence.evaluation_ui import show_evaluation
 from idea_diligence.intake import experiment_form_fields, idea_intake
@@ -419,6 +420,13 @@ def show_trace(report: dict, workspace: dict) -> None:
         st.warning(warning)
     if workspace["rounds"]:
         st.caption(count_label(len(workspace["rounds"]), "completed follow-up search"))
+    searches = [item["discovery"] for item in workspace["rounds"] if item.get("discovery")]
+    if initial := report.get("intake_discovery"):
+        searches.append(initial)
+    for search in searches:
+        if search["fallback"]["triggered"]:
+            count = count_label(len(search["candidates"]), "publisher candidate")
+            st.caption(f'Mwmbl lookup · {FALLBACK_REASONS[search["fallback"]["reason"]]} · {count}')
     if workspace["reviews"] or workspace["outcome"] or workspace.get("plan"):
         st.markdown("**Founder activity**")
         if plan := workspace.get("plan"):

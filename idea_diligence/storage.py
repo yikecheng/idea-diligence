@@ -79,6 +79,10 @@ CREATE TABLE IF NOT EXISTS research_rounds (
     results TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS research_rounds_run ON research_rounds (run_id, id);
+CREATE TABLE IF NOT EXISTS research_discovery (
+    round_id INTEGER PRIMARY KEY REFERENCES research_rounds(id) ON DELETE CASCADE,
+    detail TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS workspace_activity (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -207,7 +211,11 @@ def _record_activity(db: sqlite3.Connection, run_id: int, kind: str, at: str, de
 
 def _research_round(row: dict) -> dict:
     results = json.loads(row["results"])
-    return {**row, "results": results, "result_count": len(results), "source_ids": [source["id"] for source in results]}
+    discovery = row.pop("discovery", None)
+    result = {**row, "results": results, "result_count": len(results), "source_ids": [source["id"] for source in results]}
+    if discovery:
+        result["discovery"] = json.loads(discovery)
+    return result
 
 
 def load_research(run_id: int, path: Path | None = None) -> dict:
@@ -223,8 +231,9 @@ def load_research(run_id: int, path: Path | None = None) -> dict:
                FROM research_links WHERE run_id = ? ORDER BY rowid""", (run_id,),
         ).fetchall()
         rounds = db.execute(
-            """SELECT id, query, created_at, added_count, results FROM research_rounds
-               WHERE run_id = ? ORDER BY id DESC""", (run_id,),
+            """SELECT r.id, r.query, r.created_at, r.added_count, r.results, d.detail AS discovery
+               FROM research_rounds AS r LEFT JOIN research_discovery AS d ON d.round_id = r.id
+               WHERE r.run_id = ? ORDER BY r.id DESC""", (run_id,),
         ).fetchall()
         activity = db.execute(
             """SELECT id, kind, created_at, detail FROM workspace_activity
@@ -252,13 +261,21 @@ def _insert_source(db: sqlite3.Connection, run_id: int, identity: str, source: d
     )
 
 
-def append_research_round(run_id: int, query: str, leads: list[dict], path: Path | None = None) -> dict:
+def append_research_round(
+    run_id: int, query: str, leads: list[dict], path: Path | None = None, *, discovery: dict | None = None,
+) -> dict:
     """Record a completed public search and preserve its result list even when it adds no leads."""
     query = _clean_query(query)
     if not isinstance(leads, (list, tuple)) or len(leads) > MAX_HITS:
         raise ValueError(f"A completed search can contain up to {MAX_HITS} discussion leads.")
     created_at = _now()
     leads = _discussion_sources(leads, 0, created_at[:10])
+    detail = None
+    if discovery is not None:
+        detail = json.dumps({key: discovery[key] for key in ("lead_checks", "fallback", "candidates")},
+                            ensure_ascii=False)
+        if len(detail.encode("utf-8")) > 96_000:
+            raise ValueError("Search details exceed the workspace limit.")
     with closing(connect(path or database_path())) as db, db:
         db.execute("BEGIN IMMEDIATE")
         report = _require_report(db, run_id)
@@ -289,12 +306,17 @@ def append_research_round(run_id: int, query: str, leads: list[dict], path: Path
             (run_id, query, created_at, added_count, json.dumps(results, ensure_ascii=False)),
         )
         round_id = int(cursor.lastrowid)
+        if detail is not None:
+            db.execute("INSERT INTO research_discovery (round_id, detail) VALUES (?, ?)", (round_id, detail))
         _record_activity(db, run_id, "research_round", created_at,
                          {"round_id": round_id, "result_count": len(results), "added_count": added_count})
-    return {
+    round_ = {
         "id": round_id, "query": query, "created_at": created_at, "added_count": added_count,
         "results": results, "result_count": len(results), "source_ids": [lead["id"] for lead in results],
     }
+    if detail is not None:
+        round_["discovery"] = json.loads(detail)
+    return round_
 
 
 def _excerpt_identity(url: str, passage: str) -> str:

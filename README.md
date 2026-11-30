@@ -33,7 +33,7 @@ Analyses and study records are stored in SQLite on this device. Earlier midpoint
 
 Select **New idea → Local evidence review**. Enter one to five assumptions and optionally attach your own source excerpts. The workspace ranks your scores and keeps the founder-supplied excerpts as context. You can save a test plan in the intake or add one later from **Experiment**. The initial analysis and test threshold remain inspectable after results are entered.
 
-**Find public discussion leads** sends only the query you enter to Hacker News Search. Results are live links for investigation and remain separate from linked evidence. Search is optional and the workspace can save a new analysis if a query returns nothing or the provider is unavailable. [Hacker News Search API](https://hn.algolia.com/api)
+**Find public sources** sends the public keywords you enter to Hacker News Search. If no discussion title matches the main topic, the app looks for publisher pages with Mwmbl. The app checks HTTPS links and tries to retrieve a short passage. It labels each result as a candidate or link-only so you can check the publisher and claim before attaching it to an assumption. Research history records which route ran and keeps provider errors visible. [Hacker News Search API](https://hn.algolia.com/api) · [Mwmbl developer API](https://developer.mwmbl.org/)
 
 ### Live AI research
 
