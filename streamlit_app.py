@@ -1,4 +1,8 @@
-"""Public Streamlit entry point with separate temporary data for each visitor."""
+"""Run the public workspace, including key-free publisher search.
+
+Keep research, evidence reviews, and experiment plans in a separate temporary
+database for each browser session.
+"""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
