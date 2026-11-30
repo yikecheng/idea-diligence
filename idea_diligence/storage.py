@@ -100,6 +100,20 @@ CREATE TABLE IF NOT EXISTS followup_experiments (
     UNIQUE (run_id, plan)
 );
 CREATE INDEX IF NOT EXISTS followup_experiments_run ON followup_experiments (run_id, id);
+CREATE TABLE IF NOT EXISTS experiment_suggestions (
+    id INTEGER PRIMARY KEY,
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    assumption_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    base_experiment_id INTEGER REFERENCES followup_experiments(id),
+    created_at TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('proposed', 'kept', 'applied', 'dismissed', 'superseded')),
+    followup_id INTEGER REFERENCES followup_experiments(id),
+    resolved_at TEXT,
+    resolution_reason TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS experiment_suggestions_run ON experiment_suggestions (run_id, id);
 """
 
 
@@ -237,7 +251,7 @@ def load_research(run_id: int, path: Path | None = None) -> dict:
         ).fetchall()
         activity = db.execute(
             """SELECT id, kind, created_at, detail FROM workspace_activity
-               WHERE run_id = ? ORDER BY id DESC LIMIT 50""", (run_id,),
+               WHERE run_id = ? ORDER BY id DESC""", (run_id,),
         ).fetchall()
     return {
         "sources": [json.loads(row["source"]) for row in sources],
@@ -325,7 +339,7 @@ def _excerpt_identity(url: str, passage: str) -> str:
 
 def add_founder_evidence(
     run_id: int, assumption_id: str, title: str, url: str, passage: str, stance: str,
-    reason: str = "", path: Path | None = None,
+    reason: str = "", path: Path | None = None, *, discovery_ref: str | int | None = None,
 ) -> dict:
     """Attach an unverified founder excerpt and keep their proposed relationship separate."""
     title = _value(title, "Excerpt title", 160)
@@ -344,6 +358,7 @@ def add_founder_evidence(
         report = _require_report(db, run_id)
         if not any(row["id"] == assumption_id for row in report.get("assumptions", [])):
             raise ValueError("Choose an assumption from this saved analysis.")
+        origin = _candidate_origin(db, run_id, report, discovery_ref, url, passage)
         saved = _stored_sources(db, run_id, "founder_supplied")
         source = saved.get(identity) or next((
             row for row in report.get("sources", []) if row.get("kind") == "founder_supplied"
@@ -355,6 +370,8 @@ def add_founder_evidence(
                 raise ValueError(f"This analysis already has {MAX_FOUNDER_SOURCES} added founder excerpts.")
             source = {"id": f"FS{len(saved) + 1}", "title": title, "url": url, "passage": passage,
                       "kind": "founder_supplied", "retrieved_at": created_at[:10]}
+            if origin:
+                source["discovery_origin"] = origin
             _insert_source(db, run_id, identity, source)
         if any(row["assumption_id"] == assumption_id and row["source_id"] == source["id"]
                for row in report.get("links", [])):
@@ -377,8 +394,30 @@ def add_founder_evidence(
             {"run_id": run_id, **link},
         )
         _record_activity(db, run_id, "founder_evidence", created_at,
-                         {"assumption_id": assumption_id, "source_id": source["id"], "proposed_stance": stance})
+                         {"assumption_id": assumption_id, "source_id": source["id"],
+                          "proposed_stance": stance, "discovery_origin": origin})
     return {"source": source, "link": link, "added": True}
+
+
+def _candidate_origin(db, run_id, report, ref, url, passage) -> dict | None:
+    if ref is None:
+        return None
+    if ref == "intake":
+        discovery = report.get("intake_discovery") or {}
+    else:
+        row = db.execute(
+            """SELECT d.detail FROM research_rounds AS r JOIN research_discovery AS d ON r.id = d.round_id
+               WHERE r.run_id = ? AND r.id = ?""", (run_id, ref),
+        ).fetchone()
+        discovery = json.loads(row[0]) if row else {}
+    candidate = next((item for item in discovery.get("candidates", []) if _source_url(item["url"]) == url), None)
+    if candidate is None:
+        raise ValueError("This publisher page does not belong to the recorded search.")
+    return {
+        "search_round": ref, "provider": candidate.get("provider", "Mwmbl"),
+        "fetch_status": candidate.get("fetch_status", "passage" if candidate.get("passage") else "link_only"),
+        "passage_origin": "publisher_fetch" if passage == candidate.get("passage") else "founder_checked",
+    }
 
 
 def _load_founder_plan(db: sqlite3.Connection, run_id: int) -> dict | None:
@@ -418,9 +457,12 @@ def _note(value: str, limit: int) -> str:
 
 def save_evidence_review(
     run_id: int, assumption_id: str, source_id: str, verdict: str, note: str = "",
-    path: Path | None = None,
+    path: Path | None = None, *, effect: str = "auto", finding: str = "",
+    participant_limit: int | None = None,
 ) -> dict:
-    """Save a human judgment about this source's link to this assumption."""
+    """Save a source judgment and, on acceptance, its experiment recommendation."""
+    from .experiment_suggestions import EVIDENCE_EFFECTS
+
     if verdict not in EVIDENCE_VERDICTS:
         raise ValueError("Choose Accept, Question, or Exclude.")
     record = {
@@ -429,17 +471,28 @@ def save_evidence_review(
         "verdict": verdict,
         "note": _note(note, 2_000),
     }
+    if verdict == "accept":
+        if effect not in EVIDENCE_EFFECTS:
+            raise ValueError("Choose how the source affects the test.")
+        from .experiment_suggestions import FINDING_LIMIT
+
+        finding = _note(finding, FINDING_LIMIT)
+        if participant_limit is not None and (type(participant_limit) is not int
+                                               or not 1 <= participant_limit <= 1_000_000):
+            raise ValueError("Use a positive whole number for the participant limit.")
+    inputs = {"effect": effect, "finding": finding, "participant_limit": participant_limit}
     with closing(connect(path or database_path())) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.row_factory = sqlite3.Row
         report = _require_report(db, run_id)
-        if not any(
-            row["assumption_id"] == assumption_id and row["source_id"] == source_id
-            for row in report.get("links", [])
-        ) and db.execute(
-            "SELECT 1 FROM research_links WHERE run_id = ? AND assumption_id = ? AND source_id = ?",
+        link = next((row for row in report.get("links", [])
+                     if row["assumption_id"] == assumption_id and row["source_id"] == source_id), None)
+        stored_link = db.execute(
+            """SELECT assumption_id, source_id, 'context' AS stance, proposed_stance, reason
+               FROM research_links WHERE run_id = ? AND assumption_id = ? AND source_id = ?""",
             (run_id, assumption_id, source_id),
-        ).fetchone() is None:
+        ).fetchone() if link is None else None
+        if link is None and stored_link is None:
             raise ValueError("This evidence link does not belong to the saved analysis.")
         previous = db.execute(
             """SELECT assumption_id, source_id, verdict, note, updated_at FROM evidence_reviews
@@ -447,7 +500,15 @@ def save_evidence_review(
             (run_id, assumption_id, source_id),
         ).fetchone()
         if previous and all(previous[key] == value for key, value in record.items()):
-            return dict(previous)
+            if verdict != "accept":
+                return dict(previous)
+            last = db.execute(
+                """SELECT detail, status FROM experiment_suggestions WHERE run_id = ?
+                   AND assumption_id = ? AND source_id = ? ORDER BY id DESC LIMIT 1""",
+                (run_id, assumption_id, source_id),
+            ).fetchone()
+            if last and last["status"] != "superseded" and json.loads(last["detail"])["review_input"] == inputs:
+                return dict(previous)
         record["updated_at"] = _now()
         db.execute(
             """INSERT INTO evidence_reviews
@@ -460,8 +521,132 @@ def save_evidence_review(
         _record_activity(db, run_id, "evidence_review", record["updated_at"], {
             "assumption_id": assumption_id, "source_id": source_id, "verdict": verdict,
             "previous_verdict": previous["verdict"] if previous else None,
+            "note": record["note"], "previous_note": previous["note"] if previous else None,
         })
+        _supersede_experiment_suggestions(db, run_id, "A newer evidence review is available.", record["updated_at"])
+        if verdict == "accept":
+            _record_experiment_suggestion(db, run_id, report, record, inputs)
     return record
+
+
+def _active_plan(db: sqlite3.Connection, run_id: int, report: dict) -> tuple[int | None, dict | None, str]:
+    latest = db.execute(
+        "SELECT id, plan, outcome FROM followup_experiments WHERE run_id = ? ORDER BY id DESC LIMIT 1",
+        (run_id,),
+    ).fetchone()
+    if latest:
+        experiment_id, plan, outcome = latest
+        return experiment_id, json.loads(plan), (_decode_followup_outcome(outcome) or {}).get("status", "planned")
+    outcome = db.execute("SELECT status FROM experiment_outcomes WHERE run_id = ?", (run_id,)).fetchone()
+    plan = report.get("experiment") or _load_founder_plan(db, run_id)
+    return None, plan, outcome[0] if outcome else "planned"
+
+
+def _record_experiment_suggestion(db: sqlite3.Connection, run_id: int, report: dict, review: dict, inputs: dict) -> None:
+    from .experiment_suggestions import suggest_experiment
+    from .priorities import current_assumptions, read_priority_updates
+
+    sources = db.execute("SELECT source FROM research_sources WHERE run_id = ?", (run_id,)).fetchall()
+    links = db.execute(
+        """SELECT assumption_id, source_id, 'context' AS stance, proposed_stance, reason
+           FROM research_links WHERE run_id = ?""", (run_id,),
+    ).fetchall()
+    current = {**report, "sources": [*report["sources"], *(json.loads(row[0]) for row in sources)],
+               "links": [*report["links"], *(dict(row) for row in links)]}
+    reviews = db.execute("SELECT * FROM evidence_reviews WHERE run_id = ?", (run_id,)).fetchall()
+    ranked = current_assumptions(current, [dict(row) for row in reviews], read_priority_updates(db, run_id))
+    experiment_id, plan, plan_status = _active_plan(db, run_id, report)
+    suggestion = suggest_experiment(current, plan, review, plan_status=plan_status, assumptions=ranked, **inputs)
+    if suggestion is None:
+        return
+
+    status = "kept" if suggestion["action"] == "keep" else "proposed"
+    now = review["updated_at"]
+    if status == "proposed":
+        _founder_experiment(suggestion["after"], ranked)
+    detail = {**suggestion, "review_input": inputs}
+    cursor = db.execute(
+        """INSERT INTO experiment_suggestions
+           (run_id, assumption_id, source_id, base_experiment_id, created_at, detail, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (run_id, review["assumption_id"], review["source_id"], experiment_id, now,
+         json.dumps(detail, ensure_ascii=False), status),
+    )
+    _record_activity(db, run_id, "experiment_suggestion", now, {
+        "suggestion_id": cursor.lastrowid, "assumption_id": review["assumption_id"],
+        "source_id": review["source_id"], "action": suggestion["action"], "status": status,
+    })
+
+
+def list_experiment_suggestions(run_id: int, path: Path | None = None) -> list[dict]:
+    with closing(connect(path or database_path())) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute(
+            """SELECT id, base_experiment_id, created_at, detail, status, followup_id, resolved_at, resolution_reason
+               FROM experiment_suggestions WHERE run_id = ? ORDER BY id DESC""", (run_id,),
+        ).fetchall()
+    suggestions = []
+    for row in rows:
+        record = dict(row)
+        detail = json.loads(record.pop("detail"))
+        suggestions.append({**detail, **record})
+    return suggestions
+
+
+def _set_suggestion_resolution(db: sqlite3.Connection, run_id: int, row: sqlite3.Row, status: str,
+                               reason: str, now: str, followup_id: int | None = None) -> None:
+    db.execute(
+        """UPDATE experiment_suggestions SET status = ?, resolution_reason = ?, resolved_at = ?, followup_id = ?
+           WHERE run_id = ? AND id = ?""",
+        (status, reason, now, followup_id, run_id, row["id"]),
+    )
+    _record_activity(db, run_id, "suggestion_resolution", now, {
+        "suggestion_id": row["id"], "assumption_id": row["assumption_id"], "source_id": row["source_id"],
+        "status": status, "reason": reason, "experiment_id": followup_id,
+    })
+
+
+def _supersede_experiment_suggestions(db: sqlite3.Connection, run_id: int, reason: str, now: str) -> None:
+    rows = db.execute(
+        "SELECT id, assumption_id, source_id FROM experiment_suggestions WHERE run_id = ? AND status = 'proposed'",
+        (run_id,),
+    )
+    for item_id, assumption, source in rows.fetchall():
+        _set_suggestion_resolution(db, run_id, {"id": item_id, "assumption_id": assumption, "source_id": source},
+                                   "superseded", reason, now)
+
+
+def resolve_experiment_suggestion(
+    run_id: int, suggestion_id: int, decision: str, path: Path | None = None,
+) -> dict:
+    """Apply a still-current proposal as a new plan, or dismiss it, with history."""
+    if decision not in ("apply", "dismiss"):
+        raise ValueError("Choose whether to use this suggestion or keep your plan.")
+    with closing(connect(path or database_path())) as db, db:
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN IMMEDIATE")
+        report = _require_report(db, run_id)
+        row = db.execute(
+            "SELECT * FROM experiment_suggestions WHERE run_id = ? AND id = ?", (run_id, suggestion_id),
+        ).fetchone()
+        if not row or row["status"] != "proposed":
+            raise ValueError("This suggestion is no longer available to apply or dismiss.")
+        now = _now()
+        if decision == "dismiss":
+            reason = "Kept the current experiment after reviewing the suggestion."
+            _set_suggestion_resolution(db, run_id, row, "dismissed", reason, now)
+            return {"status": "dismissed", "followup_id": None}
+
+        detail = json.loads(row["detail"])
+        experiment_id, plan, status = _active_plan(db, run_id, report)
+        if experiment_id != row["base_experiment_id"] or plan != detail["before"] or status != "planned":
+            reason = "The experiment changed after this suggestion was created."
+            _set_suggestion_resolution(db, run_id, row, "superseded", reason, now)
+            return {"status": "superseded", "followup_id": None}
+        followup = _insert_followup_experiment(db, run_id, report, detail["after"], now)
+        _set_suggestion_resolution(db, run_id, row, "applied", "Saved as a separate follow-up test.", now, followup["id"])
+        _supersede_experiment_suggestions(db, run_id, "An evidence-based follow-up was saved.", now)
+        return {"status": "applied", "followup_id": followup["id"]}
 
 
 def _outcome_values(
@@ -485,8 +670,9 @@ def _outcome_values(
 
 
 def _outcome_detail(record: dict, previous: sqlite3.Row | dict | None) -> dict:
-    details = {key: record[key] for key in ("assumption_id", "status", "decision", "participants", "qualifying", "provenance")}
-    return {**details, "previous_status": previous["status"] if previous else None,
+    details = {key: record[key] for key in ("assumption_id", "status", "decision", "participants", "qualifying", "provenance", "notes")}
+    return {**details, "previous": dict(previous) if previous else None,
+            "previous_status": previous["status"] if previous else None,
             "previous_decision": previous["decision"] if previous else None,
             "previous_provenance": dict(previous).get("provenance") if previous else None}
 
@@ -523,6 +709,8 @@ def save_experiment_outcome(
             {"run_id": run_id, **record},
         )
         _record_activity(db, run_id, "experiment_outcome", record["updated_at"], _outcome_detail(record, previous))
+        if status != "planned" and _active_plan(db, run_id, report)[0] is None:
+            _supersede_experiment_suggestions(db, run_id, "The current experiment has a recorded trial.", record["updated_at"])
     return record
 
 
@@ -545,26 +733,32 @@ def save_followup_experiment(run_id: int, plan: dict, path: Path | None = None) 
     """Add an independently tracked follow-up with a fixed decision threshold."""
     with closing(connect(path or database_path())) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        assumptions = _require_report(db, run_id).get("assumptions", [])
-        if not assumptions:
-            raise ValueError("This analysis needs an assumption before you add a follow-up experiment.")
-        normalized = _founder_experiment(plan, assumptions)
-        if normalized is None:
-            raise ValueError("Enter the follow-up plan before saving.")
-        count = db.execute("SELECT COUNT(*) FROM followup_experiments WHERE run_id = ?", (run_id,)).fetchone()[0]
-        if count >= MAX_FOLLOWUP_EXPERIMENTS:
-            raise ValueError(f"This analysis already has {MAX_FOLLOWUP_EXPERIMENTS} follow-up experiments.")
         created_at = _now()
-        cursor = db.execute(
-            """INSERT INTO followup_experiments (run_id, created_at, plan) VALUES (?, ?, ?)
-               ON CONFLICT (run_id, plan) DO NOTHING""",
-            (run_id, created_at, json.dumps(normalized, ensure_ascii=False)),
-        )
-        if not cursor.rowcount:
-            raise ValueError("An identical follow-up already exists. Describe what is different about this trial.")
-        experiment_id = int(cursor.lastrowid)
-        _record_activity(db, run_id, "followup_plan", created_at,
-                         {"assumption_id": normalized["assumption_id"], "experiment_id": experiment_id})
+        result = _insert_followup_experiment(db, run_id, _require_report(db, run_id), plan, created_at)
+        _supersede_experiment_suggestions(db, run_id, "A new follow-up test was saved.", created_at)
+    return result
+
+
+def _insert_followup_experiment(db: sqlite3.Connection, run_id: int, report: dict, plan: dict, created_at: str) -> dict:
+    assumptions = report.get("assumptions", [])
+    if not assumptions:
+        raise ValueError("This analysis needs an assumption before you add a follow-up experiment.")
+    normalized = _founder_experiment(plan, assumptions)
+    if normalized is None:
+        raise ValueError("Enter the follow-up plan before saving.")
+    count = db.execute("SELECT COUNT(*) FROM followup_experiments WHERE run_id = ?", (run_id,)).fetchone()[0]
+    if count >= MAX_FOLLOWUP_EXPERIMENTS:
+        raise ValueError(f"This analysis already has {MAX_FOLLOWUP_EXPERIMENTS} follow-up experiments.")
+    cursor = db.execute(
+        """INSERT INTO followup_experiments (run_id, created_at, plan) VALUES (?, ?, ?)
+           ON CONFLICT (run_id, plan) DO NOTHING""",
+        (run_id, created_at, json.dumps(normalized, ensure_ascii=False)),
+    )
+    if not cursor.rowcount:
+        raise ValueError("An identical follow-up already exists. Describe what is different about this trial.")
+    experiment_id = int(cursor.lastrowid)
+    _record_activity(db, run_id, "followup_plan", created_at,
+                     {"assumption_id": normalized["assumption_id"], "experiment_id": experiment_id})
     return {"id": experiment_id, "created_at": created_at, "plan": normalized, "outcome": None}
 
 
@@ -593,4 +787,6 @@ def save_followup_outcome(
         )
         _record_activity(db, run_id, "followup_outcome", record["updated_at"],
                          {"experiment_id": experiment_id, **_outcome_detail(record, previous)})
+        if status != "planned" and _active_plan(db, run_id, _require_report(db, run_id))[0] == experiment_id:
+            _supersede_experiment_suggestions(db, run_id, "The current experiment has a recorded trial.", record["updated_at"])
     return record

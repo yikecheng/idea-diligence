@@ -1,7 +1,7 @@
-"""Run the public workspace, including key-free publisher search.
+"""Run the public workspace, including publisher search and evidence review.
 
-Keep research, evidence reviews, and experiment plans in a separate temporary
-database for each browser session.
+Keep the review, proposed experiment, and decision history in a separate
+temporary database for each browser session. Run trace can export that history.
 """
 
 from pathlib import Path

@@ -52,6 +52,17 @@ def test_excerpt_is_a_short_contiguous_piece_of_a_long_paragraph():
     assert result["passage"] in paragraph
 
 
+def test_portal_question_isnt_a_quote_for_office_hours_queue():
+    portal = "<title>Remote Office Hours Queue</title><p>New to the Remote Office Hours Queue?</p>"
+    queue = "https://officehours.it.umich.edu/"
+    query = "office hours queue teaching assistants"
+    assert evidence.extract_source_excerpt(portal, queue, query) is None
+
+    factual_sentence = "Students wait in a virtual queue until a teaching assistant is available."
+    result = evidence.extract_source_excerpt(portal + f"<p>{factual_sentence}</p>", queue, query)
+    assert result["passage"] == factual_sentence
+
+
 @pytest.mark.parametrize("restriction", [
     '<meta name="robots" content="nosnippet">',
     '<meta itemprop="isAccessibleForFree" content="false">',

@@ -11,18 +11,24 @@ from .storage import MAX_RESEARCH_ROUNDS, add_founder_evidence, append_research_
 LEAD_RELEVANCE = {"topic_match": "Topic match", "adjacent": "Related terms", "off_topic": "Low title match"}
 
 
-def show_discovery(discovery: dict, key: str, *, run_id: int | None = None, assumptions=(), save=None) -> None:
+def show_discovery(discovery: dict, key: str, *, run_id: int | None = None, assumptions=(), save=None,
+                   discovery_ref=None) -> None:
     fallback = discovery["fallback"]
     if not fallback["triggered"]:
         st.caption(FALLBACK_REASONS[fallback["reason"]])
         return
     st.caption(FALLBACK_REASONS[fallback["reason"]] + " Looked for publisher pages through Mwmbl.")
+    if error := fallback.get("discussion_error"):
+        st.caption(error)
     for attempt in fallback["attempts"]:
         if attempt.get("error"):
-            st.caption(attempt["error"])
+            st.caption(f'{attempt["query"]} · {attempt["error"]}')
+        else:
+            st.caption(f'{attempt["query"]} · {attempt["returned"]} listings'
+                       + (f' · {attempt["retained"]} candidates so far' if "retained" in attempt else ""))
     candidates = discovery["candidates"]
     if not candidates:
-        st.info("The public web search found no suitable candidates. Try naming the topic more specifically or attach a source you checked.")
+        st.info("No suitable publisher page surfaced. Try the agency or product name, or search for one specific capability. You can also attach a passage you checked.")
         return
     st.markdown("**Publisher page candidates**")
     st.caption("Check the publisher and the passage before connecting it to an assumption.")
@@ -31,17 +37,23 @@ def show_discovery(discovery: dict, key: str, *, run_id: int | None = None, assu
             st.markdown(f"**{plain(candidate['title'])}**")
             st.caption(candidate["publisher_hint"])
             st.link_button("Open publisher page", candidate["url"])
-            if passage := candidate.get("passage"):
+            passage = candidate.get("passage", "")
+            if passage:
                 st.caption("Passage retrieved from the page")
                 st.text(passage)
-                if run_id is not None and assumptions:
-                    with st.form(f"{key}-{index}-attach"):
-                        target = st.selectbox("Link to assumption", [row["id"] for row in assumptions])
-                        if st.form_submit_button("Attach this passage for review"):
-                            save(add_founder_evidence, run_id, target, candidate["title"], candidate["url"], passage,
-                                 "context", "Found through public web search. Review the source and its relevance.")
             else:
-                st.caption("Link only. The search provider’s listing is available, but no page passage was retrieved.")
+                st.caption("Link only. Open the publisher page and copy the relevant text to attach it for review.")
+            if run_id is not None and assumptions:
+                with st.form(f"{key}-{index}-attach"):
+                    target = st.selectbox("Link to assumption", [row["id"] for row in assumptions])
+                    exact = st.text_area("Passage to review", value=passage, max_chars=1200)
+                    stance = st.selectbox("How it relates", ("context", "supports", "challenges"),
+                                          format_func={"context": "Adds context", "supports": "Supports",
+                                                       "challenges": "Challenges"}.get)
+                    if st.form_submit_button("Attach this passage for review"):
+                        save(add_founder_evidence, run_id, target, candidate["title"], candidate["url"], exact,
+                             stance, "Found through public web search. Review the source and its relevance.",
+                             discovery_ref=discovery_ref)
 
 
 def show_research(
@@ -98,7 +110,8 @@ def show_research(
     st.subheader("Search history")
     if intake := report.get("intake_discovery"):
         with st.expander(f'{intake["query"]} · Search during intake'):
-            show_discovery(intake, f"initial-{run_id}", run_id=run_id, assumptions=report["assumptions"], save=save)
+            show_discovery(intake, f"initial-{run_id}", run_id=run_id, assumptions=report["assumptions"], save=save,
+                           discovery_ref="intake")
     if not (rounds or intake):
         st.caption("Your new searches will appear here, including searches with zero results.")
     for index, round_ in enumerate(rounds):
@@ -116,4 +129,4 @@ def show_research(
                 show_source(source)
             if discovered:
                 show_discovery(discovered, f'{run_id}-{round_["id"]}', run_id=run_id,
-                               assumptions=report["assumptions"], save=save)
+                               assumptions=report["assumptions"], save=save, discovery_ref=round_["id"])

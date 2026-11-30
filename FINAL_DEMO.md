@@ -10,15 +10,15 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 ## 0:25–1:05 · Evidence behind a decision
 
-**Clicks** — **Open Research Reproduction Triage demo** → point to **Current research priority** → **Evidence** → **A2 · Defensibility** → show the Binder and Code Ocean cards. Open Binder’s **Review this link** → **Your judgment** → **Accept link** → **Save evidence review**.
+**Clicks** — **Open Research Reproduction Triage demo** → point to **Current research priority** → **Evidence** → **A2 · Defensibility** → find **Binder · Get started**. Open its **Review this link** → **Your judgment** → **Accept link** → **Save evidence review**. Leave the optional fields as they are.
 
 “When the code from a paper fails, could a report help researchers figure out what to do next? The example starts with the idea that shareable execution might stand out. Binder already shares runnable repositories by link. Code Ocean packages code and its environment together. I can read the passages and save my judgment. What’s still open is whether the report helps researchers troubleshoot.”
 
 ## 1:05–1:52 · Show the revised test
 
-**Clicks** — **Experiment** → point to the original twelve-person plan → **Revised test from the internal comparison** → **Save the revised six-person test** → point to **Measure** and **Decision threshold**. If **View test plan** is present, choose **A1 · Time six researchers with and without the report**.
+**Clicks** — Stay on **Evidence**. Below the Binder card, find **Refine the current experiment**. Point to **What would change**, the **Current** and **Suggested** procedure, and **Why**. Click **Use suggested follow-up** → **Experiment**. In **View test plan**, the new **Follow-up 1** should be selected. The **Original** remains in the menu.
 
-“The first proposed test needed twelve people. We revised it around the six the example founder planned to contact. Each person gets two comparable failures, the same kinds of logs and notes for both, and the report for one. Move forward if four of six are correct both times and save at least a minute with the report, with overall accuracy at least as high. Those sessions are still planned.”
+“As soon as I confirm that source, the app tells me exactly what it would change. Binder already has shareable execution. So give both groups that capability and vary whether they get the failure report. That way, a faster answer is more likely to come from the report itself. The success rule stays the same. I can save this as the next test, and I can still pull up the original.”
 
 ## 1:52–2:43 · Show the result and its limits
 
@@ -30,7 +30,7 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 **Screen** — Switch to `_validated_links`. Point at the source ID check and the rule that keeps snippets contextual. Return to the saved case through **Saved analyses** if needed, then open **Run trace** to show the call counts and recorded evidence review.
 
-“Python checks source IDs and keeps snippets as background. In Streamlit, reviews go into SQLite. This replay makes zero provider calls. Live research caps a run at two model calls and five searches. The audit can record estimated model cost, failures, and manual source checks. We tested live discussion search and ran the full pipeline with scripted providers. Live GPT and Tavily cost and quality remain unmeasured.”
+“The app checks the source and uses rules to decide whether the test needs a change. This demo needs zero model calls. Here in Run trace you can see the evidence review, the recommendation, and my decision to use it. I can download the whole record, including failed searches and any results I record after running the test.”
 
 ## 3:20–3:30 · Handoff
 

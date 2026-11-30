@@ -22,6 +22,18 @@ EXPERIMENT_FIELDS = (
     ("cost", "Estimated cost"),
 )
 REVIEW_LABELS = {"accept": "Accepted", "question": "Questioned", "exclude": "Excluded"}
+SUGGESTION_ACTIONS = {"keep": "Keep the current experiment", "refine": "Refine the current experiment",
+                      "retarget": "Test a different assumption"}
+SUGGESTION_STATUSES = {"proposed": "Awaiting your decision", "kept": "No change proposed",
+                       "applied": "Saved as a follow-up", "dismissed": "Kept the current plan",
+                       "superseded": "Superseded"}
+CHANGE_FIELDS = {**dict(EXPERIMENT_FIELDS), "title": "Test name", "count_rule": "Count rule"}
+
+
+def display_plan_value(field: str, value: object) -> str:
+    if value is None:
+        return "None"
+    return (count_rule_text({"count_rule": value}) or "None") if field == "count_rule" else str(value)
 
 
 def escape_markdown(value: str) -> str:
@@ -113,12 +125,21 @@ def _source_audit(workspace: dict):
         if detail.get("source_id"):
             reference += f" · {detail['source_id']}"
         if kind == "founder_evidence":
-            yield f"{when} · {reference} · Founder excerpt added"
+            origin = detail.get("discovery_origin")
+            if origin:
+                label = "Search during intake" if origin["search_round"] == "intake" else f"Search round {origin['search_round']}"
+                method = "Retrieved passage" if origin["passage_origin"] == "publisher_fetch" else "Founder-checked passage"
+                yield f"{when} · {reference} · {label} · {origin['provider']} · {method}"
+            else:
+                yield f"{when} · {reference} · Founder excerpt added"
         elif kind == "evidence_review":
             verdict = _review_label(detail)
             previous = REVIEW_LABELS.get(detail.get("previous_verdict"))
             change = f"{previous} → {verdict}" if previous and previous != verdict else verdict
             yield f"{when} · {reference} · Source review · {change}"
+        elif kind in ("experiment_suggestion", "suggestion_resolution"):
+            status = SUGGESTION_STATUSES.get(detail.get("status"), "")
+            yield f"{when} · {reference} · Suggestion {detail['suggestion_id']} · {status}"
         elif kind in ("experiment_outcome", "followup_outcome"):
             decision = detail.get("decision", "undecided").title()
             status = detail.get("status", "").title()
@@ -215,6 +236,27 @@ def render_markdown(report: dict, workspace: dict | None = None) -> str:
             lines += ["", plain(assessment)]
         if outcome.get("notes"):
             lines += ["", plain(outcome["notes"])]
+    if suggestions := workspace.get("suggestions"):
+        lines += ["", "## Evidence-based experiment suggestions"]
+        for item in reversed(suggestions):
+            evidence = item["evidence"]
+            label = SUGGESTION_ACTIONS[item["action"]]
+            source = f'{evidence["source_id"]} · {evidence["title"]}'
+            url = _web_url(evidence.get("url"))
+            lines += ["", f"### Suggestion {item['id']} · {plain(label)}", "",
+                      f"{plain(item['created_at'])} · {plain(SUGGESTION_STATUSES[item['status']])}",
+                      f"Evidence — [{plain(source)}](<{url}>)" if url else f"Evidence — {plain(source)}",
+                      plain(item["reason"])]
+            for change in item["changes"]:
+                field = change["field"]
+                lines += [
+                    f"- **{plain(CHANGE_FIELDS[field])}**",
+                    f"  - Before — {plain(display_plan_value(field, change['before']))}",
+                    f"  - Suggested — {plain(display_plan_value(field, change['after']))}",
+                    f"  - Why — {plain(change['reason'])}",
+                ]
+            if item["resolution_reason"]:
+                lines.append(plain(item["resolution_reason"]))
     if followups := _followups(workspace):
         lines += ["", "## Follow-up experiments"]
         for record in followups:
@@ -310,6 +352,27 @@ def _html_workspace(report: dict, workspace: dict) -> tuple[str, str]:
     if revisions := list(_revision_rows(report, workspace)):
         sections.append('<section><h2>Risk revisions</h2><ul>' + "".join(
             f'<li>{_html(label)} · {_html(reason)}</li>' for label, reason in revisions) + '</ul></section>')
+    if suggestions := workspace.get("suggestions"):
+        cards = []
+        for item in reversed(suggestions):
+            evidence = item["evidence"]
+            label = SUGGESTION_ACTIONS[item["action"]]
+            status = SUGGESTION_STATUSES[item["status"]]
+            source = _html(f'{evidence["source_id"]} · {evidence["title"]}')
+            if url := _web_url(evidence.get("url")):
+                source = f'<a href="{_html(url)}" rel="noopener noreferrer">{source}</a>'
+            fields = []
+            for change in item["changes"]:
+                field = change["field"]
+                fields.append(f'<div><dt>{_html(CHANGE_FIELDS[field])}</dt><dd>'
+                              f'Before · {_html(display_plan_value(field, change["before"]))}<br>'
+                              f'Suggested · {_html(display_plan_value(field, change["after"]))}<br>'
+                              f'{_html(change["reason"])}</dd></div>')
+            cards.append(f'<article class="risk"><h3>Suggestion {item["id"]} · {_html(label)}</h3>'
+                         f'<p class="muted">{_html(item["created_at"])} · {_html(status)} · {source}</p>'
+                         f'<p>{_html(item["reason"])}</p><dl class="facts">{"".join(fields)}</dl>'
+                         f'<p class="muted">{_html(item["resolution_reason"])}</p></article>')
+        sections.append('<section><h2>Evidence-based experiment suggestions</h2>' + "".join(cards) + '</section>')
     if followups := _followups(workspace):
         cards = []
         for record in followups:

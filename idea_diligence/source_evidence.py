@@ -31,6 +31,10 @@ _PASSAGE_TAGS = {"p", "li", "dd", "blockquote", "td"}
 _LOGIN_PATH = re.compile(r"(?:^|/)(?:log[-_]?in|sign[-_]?in|auth|oauth2?|sso|checkout)(?:[./]|$)", re.I)
 _LOGIN_TITLE = re.compile(r"^(?:log\s*in|sign\s*in|access denied|just a moment|verify (?:that )?you are human)\b", re.I)
 _PAYWALL = re.compile(r'"isAccessibleForFree"\s*:\s*(?:false|"false")', re.I)
+_NAVIGATION_COPY = re.compile(
+    r"^(?:click here\b|learn more(?: about)?\b|read more(?: about)?\b|new to\b|"
+    r"(?:sign|log) in(?: to| here| now)?\b|(?:ready to )?get started\b|view (?:all|details)\b)", re.I,
+)
 _NAT64_NETWORKS = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
 _PRIVATE_PARAMS = {"access_token", "api_key", "apikey", "credential", "password", "session", "signature", "token"}
 _STOP_WORDS = set(
@@ -240,19 +244,24 @@ def _best_excerpt(passages: list[str], query: str) -> str:
     terms = _topic_tokens(query)
     if not terms:
         return ""
-    best, best_score = "", (0, 0)
+    best, best_score = "", (0, 0, 0)
     for paragraph in passages:
         if not _topic_tokens(paragraph).intersection(terms):
             continue
         for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
             words = sentence.split()
+            if len(words) < 6 or sentence.endswith("?") or _NAVIGATION_COPY.search(sentence):
+                continue
+            complete = sentence.endswith((".", "!")) and len(words) <= MAX_EXCERPT_WORDS
+            if not complete and len(words) < 10:
+                continue
             starts = range(1 + max(0, len(words) - MAX_EXCERPT_WORDS))
             for start in starts:
                 excerpt = " ".join(words[start:start + MAX_EXCERPT_WORDS])
                 if len(excerpt) < 32:
                     continue
                 hits = len(_topic_tokens(excerpt).intersection(terms))
-                score = (hits, min(10, len(words)) if len(words) <= MAX_EXCERPT_WORDS else 0)
+                score = (hits, complete, min(16, len(words)) if complete else 0)
                 if hits and score > best_score:
                     best, best_score = excerpt, score
     return best

@@ -1,6 +1,7 @@
 """Idea Diligence workspace. Start with python -m streamlit run app.py."""
 
 import html
+import json
 import sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -14,13 +15,18 @@ from idea_diligence.decision import (
 from idea_diligence.discovery import FALLBACK_REASONS
 from idea_diligence.engine import list_demo_cases, load_demo_brief, run_analysis
 from idea_diligence.evaluation_ui import show_evaluation
+from idea_diligence.experiment_suggestions import FINDING_LIMIT
 from idea_diligence.intake import experiment_form_fields, idea_intake
 from idea_diligence.priorities import current_assumptions, load_priority_updates, next_priority, save_priority_update
-from idea_diligence.report import escape_markdown as plain, render_html, render_markdown
+from idea_diligence.report import (
+    CHANGE_FIELDS, SUGGESTION_ACTIONS, SUGGESTION_STATUSES, display_plan_value,
+    escape_markdown as plain, render_html, render_markdown,
+)
 from idea_diligence.research_ui import show_research
 from idea_diligence.storage import (
-    is_visitor_demo, list_followup_experiments, load_research, load_run, load_workspace, recent_runs,
-    save_evidence_review, save_experiment_outcome, save_followup_experiment, save_followup_outcome,
+    is_visitor_demo, list_experiment_suggestions, list_followup_experiments, load_research, load_run, load_workspace,
+    recent_runs, resolve_experiment_suggestion, save_evidence_review, save_experiment_outcome,
+    save_followup_experiment, save_followup_outcome,
     save_founder_plan, save_run,
 )
 
@@ -31,6 +37,13 @@ STANCE = {"supports": "Supports", "challenges": "Challenges", "context": "Contex
 REVIEW = {"accept": "Accept link", "question": "Needs review", "exclude": "Exclude from review"}
 DECISION = {"undecided": "Undecided", "continue": "Continue", "revise": "Revise", "stop": "Stop"}
 MODES = {"demo": "Curated demo", "live": "AI research", "local": "Local evidence review"}
+TEST_EFFECTS = {
+    "auto": "Let the workspace assess the linked evidence",
+    "comparable_workflow": "An existing workflow belongs in the comparison",
+    "measurement_detail": "This tells me what to measure or classify",
+    "counterexample": "This undermines the assumption the current test targets",
+    "context": "Background only",
+}
 
 
 def pill(label: str, tone: str = "") -> str:
@@ -221,6 +234,10 @@ def source_passage(source: dict) -> None:
     else:
         st.html(f'<blockquote class="id-source-quote">{h(source["passage"])}</blockquote>')
     st.caption(f'{source["id"]} · {source["kind"].replace("_", " ").capitalize()} · {source["retrieved_at"]}')
+    if origin := source.get("discovery_origin"):
+        label = "Page excerpt retrieved" if origin["passage_origin"] == "publisher_fetch" else "Passage supplied after opening the page"
+        round_label = "Search during intake" if origin["search_round"] == "intake" else f'Search round {origin["search_round"]}'
+        st.caption(f'{round_label} · {origin["provider"]} · {label}')
     if urlsplit(source["url"]).scheme in ("https", "http"):
         st.link_button("Open original source", source["url"])
 
@@ -235,6 +252,44 @@ def save_and_refresh(operation, *args, **kwargs) -> None:
     else:
         st.session_state.flash = "Saved to this analysis."
         st.rerun()
+
+
+def show_experiment_suggestion(item: dict, run_id: int, location: str) -> None:
+    evidence = item["evidence"]
+    with st.container(border=True):
+        st.markdown(f"#### {SUGGESTION_ACTIONS[item['action']]}")
+        st.caption(f"Suggestion {item['id']} · {SUGGESTION_STATUSES[item['status']]}")
+        st.markdown(plain(item["reason"]))
+        st.caption(f"Evidence · {evidence['assumption_id']} · {evidence['source_id']} · {evidence['title']}")
+        if urlsplit(evidence["url"]).scheme in ("https", "http"):
+            st.link_button("Open cited evidence", evidence["url"])
+        if finding := evidence.get("confirmed_finding"):
+            st.markdown(f"**Confirmed finding** — {plain(finding)}")
+        if item["changes"]:
+            st.markdown("**What would change**")
+        for change in item["changes"]:
+            field = change["field"]
+            st.markdown(f"**{CHANGE_FIELDS[field]}**")
+            before, after = st.columns(2)
+            with before:
+                st.caption("Current")
+                st.markdown(plain(display_plan_value(field, change["before"])))
+            with after:
+                st.caption("Suggested")
+                st.markdown(plain(display_plan_value(field, change["after"])))
+            st.caption(f"Why · {change['reason']}")
+        if item["resolution_reason"]:
+            st.caption(item["resolution_reason"])
+        if item["status"] == "applied":
+            st.caption(f"Follow-up {item['followup_id']} is available under Experiment.")
+        if item["status"] == "proposed":
+            use, keep = st.columns(2)
+            with use:
+                if st.button("Use suggested follow-up", type="primary", key=f"use-{location}-{run_id}-{item['id']}"):
+                    save_and_refresh(resolve_experiment_suggestion, run_id, item["id"], "apply")
+            with keep:
+                if st.button("Keep current plan", key=f"keep-{location}-{run_id}-{item['id']}"):
+                    save_and_refresh(resolve_experiment_suggestion, run_id, item["id"], "dismiss")
 
 
 def show_evidence(report: dict, assumptions: list[dict], workspace: dict, run_id: int | None) -> None:
@@ -270,6 +325,9 @@ def show_evidence(report: dict, assumptions: list[dict], workspace: dict, run_id
             key = f"{run_id}-{selected}-{source_id}"
             review = next((item for item in workspace["reviews"]
                            if item["assumption_id"] == selected and item["source_id"] == source_id), None)
+            suggestion = next((item for item in workspace["suggestions"]
+                               if item["evidence"]["assumption_id"] == selected and item["evidence"]["source_id"] == source_id),
+                              None)
             with st.container(border=True):
                 st.html(f'<div class="id-card-meta">{pill(STANCE[link["stance"]], link["stance"])}'
                         f'{pill(REVIEW[review["verdict"]] if review else "Awaiting review")}</div>')
@@ -287,8 +345,21 @@ def show_evidence(report: dict, assumptions: list[dict], workspace: dict, run_id
                                                    format_func=REVIEW.get, placeholder="Choose a judgment")
                             note = st.text_area("Review note (optional)", value=review["note"] if review else "",
                                                 max_chars=2000)
-                            if st.form_submit_button("Save evidence review"):
-                                save_and_refresh(save_evidence_review, run_id, selected, source_id, verdict, note)
+                            st.caption("Accepting the link checks whether the next experiment should change.")
+                            values = suggestion["review_input"] if suggestion else {}
+                            effect = st.selectbox(
+                                "Effect on the experiment (optional)", list(TEST_EFFECTS),
+                                index=list(TEST_EFFECTS).index(values.get("effect", "auto")), format_func=TEST_EFFECTS.get)
+                            finding = st.text_input("Verified finding (optional)", value=values.get("finding", ""),
+                                                    max_chars=FINDING_LIMIT, placeholder="The specific fact you verified on the page")
+                            participant_limit = st.number_input(
+                                "Participants you can recruit (optional)", min_value=1, max_value=1_000_000,
+                                value=values.get("participant_limit"), step=1)
+                            if st.form_submit_button("Save evidence review", type="primary"):
+                                save_and_refresh(save_evidence_review, run_id, selected, source_id, verdict, note,
+                                                 effect=effect, finding=finding, participant_limit=participant_limit)
+            if run_id is not None and suggestion and review and review["verdict"] == "accept":
+                show_experiment_suggestion(suggestion, run_id, "evidence")
     linked_ids = {link["source_id"] for link in report["links"]}
     leads = [source for source in report["sources"] if source["id"] not in linked_ids]
     if leads:
@@ -358,6 +429,15 @@ def show_experiment(report: dict, workspace: dict, run_id: int | None) -> None:
     priority = workspace["priority"]
     ids = [row["id"] for row in report["assumptions"]]
     suggested = priority["id"] if priority else ids[0] if ids else None
+    if run_id is not None and (suggestions := workspace["suggestions"]):
+        latest = suggestions[0]
+        label = SUGGESTION_ACTIONS[latest["action"]]
+        with st.expander(f"Evidence recommendation · {label}", expanded=latest["status"] == "proposed"):
+            show_experiment_suggestion(latest, run_id, "experiment")
+        if len(suggestions) > 1:
+            with st.expander(f"Earlier recommendations · {len(suggestions) - 1}"):
+                for item in suggestions[1:]:
+                    show_experiment_suggestion(item, run_id, "earlier")
     if not original:
         if run_id is not None and ids:
             st.caption("Choose a measurable threshold before collecting observations.")
@@ -373,7 +453,7 @@ def show_experiment(report: dict, workspace: dict, run_id: int | None) -> None:
         st.caption(f'Current research priority · {priority["id"]} · {priority["statement"]}')
     if followups:
         def plan_label(key: int) -> str:
-            return (f'{followups[key]["plan"]["assumption_id"]} · {followups[key]["plan"]["title"]}'
+            return (f'Follow-up {key} · {followups[key]["plan"]["assumption_id"]} · {followups[key]["plan"]["title"]}'
                     if key else f'Original · {original["title"]}')
 
         selected = st.selectbox("View test plan", [*followups, 0], format_func=plan_label,
@@ -401,6 +481,9 @@ def show_experiment(report: dict, workspace: dict, run_id: int | None) -> None:
 
 def show_trace(report: dict, workspace: dict) -> None:
     st.subheader("Run trace")
+    package = {"schema_version": 1, "run": report, "workspace": workspace}
+    st.download_button("Download run record (JSON)", json.dumps(package, ensure_ascii=False, indent=2),
+                       file_name="idea-diligence-run-record.json", mime="application/json")
     usage = report["usage"]
     a, b, c, d = st.columns(4)
     a.metric("Model calls", usage["model_calls"])
@@ -451,7 +534,8 @@ def show_trace(report: dict, workspace: dict) -> None:
             for event in workspace["activity"]:
                 detail = event["detail"]
                 label = event["kind"].replace("_", " ").replace("followup", "follow-up").capitalize()
-                ref = detail.get("assumption_id") or f'Round {detail.get("round_id")}'
+                ref = detail.get("assumption_id") or (
+                    f'Round {detail["round_id"]}' if "round_id" in detail else "Workspace")
                 suffix = ""
                 if detail.get("source_id"):
                     suffix = f' · {detail["source_id"]}'
@@ -465,11 +549,13 @@ def show_trace(report: dict, workspace: dict) -> None:
                     suffix += f' · {DECISION[detail["decision"]]}'
                 if "provenance" in detail:
                     suffix += f' · {OUTCOME_PROVENANCE_LABELS[detail["provenance"]]}'
+                if detail.get("suggestion_id"):
+                    suffix += f' · Suggestion {detail["suggestion_id"]} · {SUGGESTION_STATUSES[detail["status"]]}'
                 st.caption(f'{event["created_at"]} · {label} · {ref}{suffix}')
 
 
 def analysis_page(report: dict, run_id: int | None) -> None:
-    workspace = {"reviews": [], "outcome": None, "plan": None, "priority_updates": [], "followups": []}
+    workspace = {"reviews": [], "outcome": None, "plan": None, "priority_updates": [], "followups": [], "suggestions": []}
     research = {"sources": [], "links": [], "rounds": [], "activity": []}
     if run_id is not None:
         try:
@@ -477,6 +563,7 @@ def analysis_page(report: dict, run_id: int | None) -> None:
             research = load_research(run_id)
             workspace["priority_updates"] = load_priority_updates(run_id)
             workspace["followups"] = list_followup_experiments(run_id)
+            workspace["suggestions"] = list_experiment_suggestions(run_id)
         except (sqlite3.Error, OSError):
             st.warning("Some saved workspace activity is unavailable.")
     report = {**report, "sources": [*report["sources"], *research["sources"]],

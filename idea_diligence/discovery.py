@@ -2,7 +2,6 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import json
-from math import ceil
 from queue import Empty, Queue
 import re
 from threading import Lock, Thread
@@ -30,7 +29,36 @@ _EXCLUDED_HOSTS = ("news.ycombinator.com", "reddit.com", "wikipedia.org", "mediu
                    "substack.com", "quora.com", "g2.com", "capterra.com", "docs.google.com",
                    "drive.google.com", "forms.gle", "dropbox.com", "sharepoint.com",
                    "notion.site", "pastebin.com", "storage.googleapis.com")
-_GENERIC_QUERY_TERMS = {"data", "software", "tools", "platform", "app", "system", "online"}
+_QUERY_MODIFIERS = {
+    "app", "automatic", "data", "documentation", "map", "monitoring", "online", "platform",
+    "software", "system", "tracking", "website",
+}
+# Expand only common alternate names for the same subject. A publisher label
+# never lets a result skip the topic check.
+_TOPIC_ALIASES = (
+    ("alteration", "repair", "tailoring", "mending"),
+    ("borrow", "borrowing", "lend", "lending", "loan"),
+    ("caption", "subtitle", "transcript", "transcription"),
+    ("clothing", "clothes", "garment", "apparel"),
+    ("closure", "closed"),
+    ("course", "teaching", "classroom", "instructor", "semester", "assignment", "student"),
+    ("energy", "electricity", "power", "watt", "kwh"),
+    ("refrigeration", "refrigerator", "fridge"),
+    ("restaurant", "dining", "cafeteria", "canteen", "cafe", "café"),
+    ("sensor", "meter", "logger", "probe"),
+    ("street", "road", "roadway"),
+)
+_CONCEPTS = {word: group[0] for group in _TOPIC_ALIASES for word in group}
+_SEARCH_ALTERNATIVES = {
+    "alteration": "alterations", "borrow": "borrow", "caption": "transcripts",
+    "course": "course", "energy": "power", "refrigeration": "refrigerator",
+    "restaurant": "dining", "sensor": "meter",
+}
+_TOPIC_PHRASES = {
+    r"\bnew york city\b": "nyc", r"\bteaching assistants?\b": "teaching",
+}
+_WEB_VARIANT_LIMIT = 4
+_PAGE_TIME_RESERVE = 2.5
 _RESOURCE_PATH = re.compile(r"/(?:products?|solutions?|services?|support|resources|learn|manuals?|policies|accessibility)(?:[/_.-]|$)", re.I)
 
 FALLBACK_REASONS = {
@@ -48,21 +76,65 @@ def _stem(word: str) -> str:
 
 
 def _keywords(text: str) -> list[str]:
+    for pattern, replacement in _TOPIC_PHRASES.items():
+        text = re.sub(pattern, replacement, text, flags=re.I)
     return list(dict.fromkeys(word for word in re.findall(r"[^\W_]+", text.casefold())
                               if len(word) >= 2 and word not in _STOPWORDS))
 
 
+def _concept(word: str) -> str:
+    # Handle group spellings such as "clothes" before plural normalization.
+    singular = _stem(word)
+    return _CONCEPTS.get(word, _CONCEPTS.get(singular, singular))
+
+
+def _focus(terms: list[str]) -> list[str]:
+    subjects = [term for term in terms if _stem(term) not in _QUERY_MODIFIERS]
+    representatives = {}
+    for term in subjects if len(subjects) > 1 else terms:
+        representatives.setdefault(_concept(term), term)
+    return list(representatives.values())
+
+
 def _matches(text: str, terms: list[str]) -> list[str]:
-    available = {_stem(word) for word in _keywords(text)}
-    return [term for term in terms if _stem(term) in available]
+    available = {_concept(word) for word in _keywords(text)}
+    return [term for term in terms if _concept(term) in available]
+
+
+def _on_topic(matched: list[str], focus: list[str]) -> bool:
+    if not focus:
+        return False
+    # Preserve both ends of a compound topic. For longer searches, tolerate
+    # one missing qualifier while keeping those endpoints.
+    coverage = len(set(focus).intersection(matched))
+    minimum = len(focus) if len(focus) <= 4 else len(focus) - 1
+    return coverage >= minimum and focus[0] in matched and focus[-1] in matched
+
+
+def _web_queries(search: str, focus: list[str]) -> list[str]:
+    if len(focus) < 2:
+        return [search]
+    # Keep the specialty or audience terms when removing descriptive wording.
+    # Search alternative terms separately rather than stuffing the query.
+    alternative = [_SEARCH_ALTERNATIVES.get(_concept(term), term) for term in focus]
+    variants = [search, " ".join(focus), " ".join(alternative)]
+    if len(focus) > 2:
+        variants.append(" ".join((focus[0], focus[-1])))
+    if len(focus) == 2:
+        variants.append(" ".join(reversed(alternative)))
+    variants.append(" ".join([*focus, "documentation"]))
+    unique = {}
+    for variant in variants:
+        unique.setdefault(variant.casefold(), variant)
+    return list(unique.values())[:_WEB_VARIANT_LIMIT]
 
 
 def _check_discussions(leads: list[dict], terms: list[str]) -> list[dict]:
+    focus = _focus(terms)
     checks = []
     for lead in leads:
         matched = _matches(lead["title"], terms)
-        anchors_match = bool(terms) and all(term in matched for term in terms[:2])
-        direct = anchors_match and len(matched) >= ceil(len(terms) * 0.6)
+        direct = _on_topic(matched, focus)
         relevance = "topic_match" if direct else "adjacent" if matched else "off_topic"
         checks.append({"url": lead["url"], "relevance": relevance, "matched": matched})
     return checks
@@ -150,6 +222,7 @@ def publisher_hint(url: str) -> str | None:
 
 
 def _rank_web_hits(hits: list[dict], terms: list[str]) -> list[dict]:
+    focus = _focus(terms)
     candidates = {}
     for hit in hits:
         url, title = hit.get("url"), hit.get("title")
@@ -164,8 +237,11 @@ def _rank_web_hits(hits: list[dict], terms: list[str]) -> list[dict]:
         snippet = hit.get("content")
         snippet = snippet[:650] if isinstance(snippet, str) else ""
         parts = urlsplit(url)
-        keywords = _matches(f"{title} {snippet} {unquote(parts.netloc + parts.path)}", terms)
-        if not terms or not all(term in keywords for term in terms[:2]):
+        # URLs help distinguish real operator pages when the index omits the
+        # snippet. Split search delimiters and CamelCase brand components.
+        location = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", unquote(parts.netloc + parts.path))
+        keywords = _matches(f"{title} {snippet} {location}", terms)
+        if not _on_topic(keywords, focus):
             continue
         host = parts.hostname.removeprefix("www.")
         if label == "Publisher website candidate":
@@ -177,12 +253,10 @@ def _rank_web_hits(hits: list[dict], terms: list[str]) -> list[dict]:
             resource = _RESOURCE_PATH.search(parts.path) is not None
             if not (named_site or resource) or re.search(r"/20\d{2}(?:/|[-_])", parts.path):
                 continue
-        if len(terms) >= 4 and label in ("Project repository", "Publisher website candidate"):
-            focus = [term for term in terms[2:] if term not in _GENERIC_QUERY_TERMS]
-            if focus and not any(term in keywords for term in focus):
-                continue
         identity = (host, parts.path.rstrip("/"), parts.query)
-        rank = (len(keywords), label != "Publisher website candidate", len(_matches(title, terms)))
+        title_matches = _matches(title, focus)
+        rank = (_on_topic(title_matches, focus), len(title_matches), label != "Publisher website candidate",
+                len(set(focus).intersection(keywords)), len(keywords))
         if identity not in candidates or rank > candidates[identity]["rank"]:
             candidates[identity] = {"url": url, "title": " ".join(title.split())[:160], "rank": rank,
                                     "matched": keywords, "publisher_hint": label, "snippet": snippet}
@@ -238,19 +312,15 @@ def discover_public_sources(query: str, *, discussion_results: list[dict] | None
     reason = "discussion_unavailable" if discussion_error else "low_discussion_relevance" if leads else "no_discussion_results"
     fallback.update(triggered=True, reason=reason)
     deadline = monotonic() + WEB_BUDGET_SECONDS
-    broad = " ".join(terms[:2])
-    queries = [search]
-    if len(terms) > 2 and broad.casefold() != search.casefold():
-        queries.append(broad)
-    if len(terms) > 2:
-        targeted = " ".join([*terms[:2], "documentation"])
-        if targeted not in queries:
-            queries.append(targeted)
     hits = []
-    for variant in queries:
+    ranked = []
+    for variant in _web_queries(search, _focus(terms)):
         began = monotonic()
+        remaining = deadline - _PAGE_TIME_RESERVE - began
+        if remaining <= 0:
+            break
         try:
-            batch = _web_hits(variant, min(4.0, deadline - began))
+            batch = _web_hits(variant, min(4.0, remaining))
         except PublicSearchError as error:
             fallback["attempts"].append({"provider": WEB_PROVIDER, "query": variant, "error": str(error),
                                          "elapsed_seconds": round(monotonic() - began, 3)})
@@ -260,8 +330,8 @@ def discover_public_sources(query: str, *, discussion_results: list[dict] | None
             hits.extend(batch)
             ranked = _rank_web_hits(hits, terms)
             fallback["attempts"].append({"provider": WEB_PROVIDER, "query": variant, "returned": len(batch),
-                                         "elapsed_seconds": round(monotonic() - began, 3)})
-            if len(ranked) >= 2:
+                                         "retained": len(ranked), "elapsed_seconds": round(monotonic() - began, 3)})
+            if len({urlsplit(row["url"]).hostname.removeprefix("www.") for row in ranked}) >= 2:
                 break
-    result["candidates"] = _collect_pages(_rank_web_hits(hits, terms), search, deadline)
+    result["candidates"] = _collect_pages(ranked, search, deadline)
     return result

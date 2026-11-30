@@ -4,7 +4,9 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from idea_diligence.storage import list_followup_experiments, load_research, load_run, load_workspace, recent_runs
+from idea_diligence.storage import (
+    list_experiment_suggestions, list_followup_experiments, load_research, load_run, load_workspace, recent_runs,
+)
 
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
@@ -66,6 +68,8 @@ def test_publisher_candidate_from_empty_hn_can_be_attached_as_context(monkeypatc
     click(app, "Attach this passage for review")
     research = load_research(run_id, database)
     assert research["sources"][0]["passage"] == passage
+    assert research["sources"][0]["discovery_origin"]["passage_origin"] == "publisher_fetch"
+    assert research["sources"][0]["discovery_origin"]["search_round"] == record["id"]
     assert research["links"][0]["stance"] == "context"
     assert not load_workspace(run_id, database)["reviews"]
 
@@ -78,7 +82,7 @@ def test_founder_revisits_a_saved_run_after_new_evidence(monkeypatch, tmp_path):
 
     def search(terms):
         observed_queries.append(terms)
-        return [{"title": "Audio briefing discussion", "url": "https://news.ycombinator.com/item?id=115500",
+        return [{"title": "Audio briefings for founders discussion", "url": "https://news.ycombinator.com/item?id=115500",
                  "passage": "Hacker News discussion · 2 comments", "retrieved_at": "2026-11-18"}]
 
     monkeypatch.setattr("idea_diligence.discovery.search_discussions", search)
@@ -155,3 +159,35 @@ def test_founder_revisits_a_saved_run_after_new_evidence(monkeypatch, tmp_path):
     section(app, run_id, "Run trace")
     assert any("A1 · 25/25 → 10/25" in caption.value for caption in app.caption)
     assert any("Follow-up outcome · A5" in caption.value for caption in app.caption)
+
+
+def test_reviewing_binder_explains_a_suggestion_and_saves_only_on_adoption(monkeypatch, tmp_path):
+    database = tmp_path / "suggestion.sqlite3"
+    monkeypatch.setenv("IDEA_DILIGENCE_DB", str(database))
+    app = AppTest.from_file(str(APP)).run()
+    click(app, "Open Research Reproduction Triage demo")
+    [(run_id, _, _, _)] = recent_runs(database)
+    original = load_run(run_id, database)["experiment"]
+    section(app, run_id, "Evidence")
+    widget(app.radio, "Choose an assumption").set_value("A2")
+    run(app)
+    widget(app.selectbox, "Your judgment").select("accept")
+    click(app, "Save evidence review")
+
+    [item] = list_experiment_suggestions(run_id, database)
+    assert item["action"] == "refine" and item["status"] == "proposed"
+    assert item["evidence"]["source_id"] == "S2"
+    assert item["before"] == original and item["after"]["threshold"] == original["threshold"]
+    assert [change["field"] for change in item["changes"]] == ["procedure"]
+    assert any("What would change" in element.value for element in app.markdown)
+    assert not list_followup_experiments(run_id, database)
+
+    click(app, "Use suggested follow-up")
+    [followup] = list_followup_experiments(run_id, database)
+    [item] = list_experiment_suggestions(run_id, database)
+    assert item["status"] == "applied" and item["followup_id"] == followup["id"]
+    assert followup["plan"] == item["after"] and followup["outcome"] is None
+    assert load_run(run_id, database)["experiment"] == original
+    section(app, run_id, "Run trace")
+    assert any("Suggestion 1" in caption.value for caption in app.caption)
+    assert app.get("download_button")[0].proto.label == "Download run record (JSON)"

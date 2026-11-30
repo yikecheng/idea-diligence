@@ -33,7 +33,11 @@ Analyses and study records are stored in SQLite on this device. Earlier midpoint
 
 Select **New idea → Local evidence review**. Enter one to five assumptions and optionally attach your own source excerpts. The workspace ranks your scores and keeps the founder-supplied excerpts as context. You can save a test plan in the intake or add one later from **Experiment**. The initial analysis and test threshold remain inspectable after results are entered.
 
-**Find public sources** sends the public keywords you enter to Hacker News Search. If no discussion title matches the main topic, the app looks for publisher pages with Mwmbl. The app checks HTTPS links and tries to retrieve a short passage. It labels each result as a candidate or link-only so you can check the publisher and claim before attaching it to an assumption. Research history records which route ran and keeps provider errors visible. [Hacker News Search API](https://hn.algolia.com/api) · [Mwmbl developer API](https://developer.mwmbl.org/)
+**Find public sources** sends the public keywords you enter to Hacker News Search. If no discussion title matches the main topic, the app looks for publisher pages with Mwmbl. It tries focused query variations and shows each attempt. It labels pages with a retrieved passage or a link only. Open a link-only result to verify and attach the original passage. The saved source carries the search-round ID and how its text was obtained. [Hacker News Search API](https://hn.algolia.com/api) · [Mwmbl developer API](https://developer.mwmbl.org/)
+
+**Evidence → Save evidence review** records what you confirmed. Accepting a link creates a recommendation to keep, refine, or redirect the active planned experiment. The key-free policy shows the source, reasons, and each changed field. You can enter a verified finding and a recruitment limit to make the recommendation more specific. **Use suggested follow-up** saves a separate plan. **Keep current plan** records your decision. Earlier plans, outcomes, and suggestions remain in the history.
+
+**Run trace → Download run record (JSON)** exports the brief, searches (including empty or failed attempts), source and review history, experiment versions, suggestion decisions, and trial records. Download it before leaving the temporary public session.
 
 ### Live AI research
 

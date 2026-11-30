@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .decision import effective_assumptions
-from .storage import connect, database_path
+from .storage import _supersede_experiment_suggestions, connect, database_path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS priority_updates (
@@ -27,11 +27,16 @@ UNRESOLVED = frozenset({"open", "context", "mixed"})
 
 def load_priority_updates(run_id: int, path: Path | None = None) -> list[dict]:
     with closing(connect(path or database_path())) as db:
-        db.executescript(SCHEMA)
-        rows = db.execute(
-            "SELECT id, assumption_id, impact, uncertainty, reason, created_at "
-            "FROM priority_updates WHERE run_id = ? ORDER BY id", (run_id,),
-        ).fetchall()
+        return read_priority_updates(db, run_id)
+
+
+def read_priority_updates(db, run_id: int) -> list[dict]:
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'priority_updates'").fetchone():
+        return []
+    rows = db.execute(
+        "SELECT id, assumption_id, impact, uncertainty, reason, created_at "
+        "FROM priority_updates WHERE run_id = ? ORDER BY id", (run_id,),
+    ).fetchall()
     keys = ("id", "assumption_id", "impact", "uncertainty", "reason", "created_at")
     return [dict(zip(keys, row)) for row in rows]
 
@@ -69,6 +74,7 @@ def save_priority_update(
             "VALUES (?, ?, ?, ?, ?, ?)", (run_id, assumption_id, impact, uncertainty, reason, created_at),
         )
         update_id = row.lastrowid
+        _supersede_experiment_suggestions(db, run_id, "The assumption ranking changed.", created_at)
     return {"id": update_id, "assumption_id": assumption_id, "impact": impact, "uncertainty": uncertainty,
             "reason": reason, "created_at": created_at}
 

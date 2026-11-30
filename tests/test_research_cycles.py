@@ -100,11 +100,14 @@ def test_review_and_outcome_history_keeps_prior_actions(record):
     assert storage.load_workspace(run_id, path) == {"reviews": [accepted], "outcome": completed, "plan": None}
     timeline = storage.load_research(run_id, path)["activity"]
     assert [event["kind"] for event in timeline] == [
-        "experiment_outcome", "experiment_outcome", "evidence_review", "evidence_review", "founder_evidence",
+        "experiment_outcome", "experiment_outcome", "experiment_suggestion", "evidence_review", "evidence_review",
+        "founder_evidence",
     ]
     assert timeline[0]["detail"]["previous_status"] == "running"
     assert timeline[0]["detail"]["qualifying"] == 3
-    assert timeline[2]["detail"]["previous_verdict"] == "question"
+    assert timeline[2]["detail"]["status"] == "kept"
+    assert timeline[3]["detail"]["previous_verdict"] == "question"
+    assert timeline[0]["detail"]["previous"]["notes"] == "Recruiting"
     assert storage.load_run(run_id, path) == report
 
 
