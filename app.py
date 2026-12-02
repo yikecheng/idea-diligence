@@ -826,8 +826,9 @@ def main() -> None:
     if screen == "analysis" and (report := st.session_state.get("report")):
         analysis_page(report, st.session_state.get("run_id"))
     elif screen == "brief":
-        idea_intake(persist_analysis, lambda brief: finish_run(brief, "live", consent=True),
-                    visitor_demo=is_visitor_demo())
+        with st.container(key="idea-form"):
+            idea_intake(persist_analysis, lambda brief: finish_run(brief, "live", consent=True),
+                        visitor_demo=is_visitor_demo())
     elif screen == "evaluation":
         show_evaluation()
     elif screen == "published":

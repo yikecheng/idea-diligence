@@ -64,9 +64,15 @@ def show_published_case() -> None:
             The revised experiment gives both groups that capability when available, so it can
             measure what the failure report adds.</p>
           <dl class="id-archive-facts">
-            <div class="id-archive-fact"><dt>Evidence reviewed</dt><dd>{escape(evidence['id'])} · Binder</dd></div>
-            <div class="id-archive-fact"><dt>Rehearsal decision</dt><dd>Adopted follow-up {decision['followup_id']}</dd></div>
-            <div class="id-archive-fact"><dt>Experiment status</dt><dd>{escape(decision['experiment_status'].title())}</dd></div>
+            <div class="id-archive-fact id-archive-fact--source">
+              <dt>Evidence reviewed</dt><dd>{escape(evidence['id'])} · Binder</dd>
+            </div>
+            <div class="id-archive-fact id-archive-fact--decision">
+              <dt>Rehearsal decision</dt><dd>Adopted follow-up {decision['followup_id']}</dd>
+            </div>
+            <div class="id-archive-fact id-archive-fact--status">
+              <dt>Experiment status</dt><dd>{escape(decision['experiment_status'].title())}</dd>
+            </div>
           </dl>
           <p class="id-archive-scope">Fictional founder brief and real public evidence.
             No participants or experiment outcomes were recorded.</p>
@@ -89,12 +95,12 @@ def show_published_case() -> None:
         <section class="id-archive-brief" aria-labelledby="archive-brief-heading">
           <h2 id="archive-brief-heading">The decision before research</h2>
           <p>{escape(baseline['brief']['problem'])}</p>
-          <div class="id-archive-clause">
-            <strong class="id-archive-label">{escape(target['id'])} · Test question</strong>
+          <div class="id-archive-clause id-archive-clause--decision">
+            <strong class="id-archive-label id-archive-label--decision">{escape(target['id'])} · Test question</strong>
             <p>{escape(target['statement'])}</p>
           </div>
-          <div class="id-archive-clause">
-            <strong class="id-archive-label">{escape(challenged['id'])} · Assumption challenged by the source</strong>
+          <div class="id-archive-clause id-archive-clause--source">
+            <strong class="id-archive-label id-archive-label--source">{escape(challenged['id'])} · Assumption challenged by the source</strong>
             <p>{escape(challenged['statement'])}</p>
           </div>
         </section>
@@ -103,7 +109,7 @@ def show_published_case() -> None:
         st.html(f"""
             <section class="id-archive-evidence" aria-labelledby="archive-evidence-heading">
               <h2 id="archive-evidence-heading">Evidence accepted in the rehearsal</h2>
-              <p class="id-archive-label">{escape(evidence['id'])} · {escape(evidence['title'])}
+              <p class="id-archive-label id-archive-label--source">{escape(evidence['id'])} · {escape(evidence['title'])}
                 · Linked to {escape(evidence['assumption_id'])} · {escape(evidence['retrieved_at'])}</p>
               <blockquote class="id-archive-quote">{escape(evidence['passage'])}</blockquote>
               <p>{escape(evidence['link_reason'])} The report’s value to researchers remains an open question.</p>
@@ -114,11 +120,11 @@ def show_published_case() -> None:
     st.subheader("What changed in the experiment")
     st.html("""
         <div class="id-archive-compare">
-          <article class="id-archive-plan id-archive-plan-original">
+          <article class="id-archive-plan id-archive-plan--original">
             <h3>Original comparison</h3>
             <p>Researchers choose a next action with a failure report or with raw logs and setup notes.</p>
           </article>
-          <article class="id-archive-plan id-archive-plan-adopted">
+          <article class="id-archive-plan id-archive-plan--adopted">
             <h3>Adopted follow-up</h3>
             <p><strong>Give both conditions the shareable environment when available.</strong>
               Vary whether researchers receive the failure report.</p>
@@ -128,7 +134,8 @@ def show_published_case() -> None:
     if adopted["threshold"] == original["threshold"]:
         st.html(f"""
             <aside class="id-archive-threshold">
-              <strong>Decision threshold preserved</strong><p>{escape(adopted['threshold'])}</p>
+              <strong class="id-archive-label id-archive-label--decision">Decision threshold preserved</strong>
+              <p>{escape(adopted['threshold'])}</p>
             </aside>
         """)
 
@@ -136,9 +143,9 @@ def show_published_case() -> None:
         st.markdown(plain(decision["reason"]))
         first, second = st.columns(2, gap="medium")
         with first:
-            _show_plan("Original", original)
+            _show_plan("Original", original, tone="original")
         with second:
-            _show_plan("Adopted", adopted)
+            _show_plan("Adopted", adopted, tone="decision")
 
     with st.expander("Inspect the run history"):
         local = record["history"]["local_browser_events"]
@@ -167,10 +174,13 @@ def _show_events(heading: str, events: Iterable[tuple[str, str]]) -> None:
     st.html(f'<h3>{escape(heading)}</h3><ol class="id-archive-history">{rows}</ol>')
 
 
-def _show_plan(heading: str, plan: dict) -> None:
+def _show_plan(heading: str, plan: dict, *, tone: str) -> None:
     import streamlit as st
 
-    st.markdown(f"**{heading} · {plain(plan['title'])}**")
+    st.html(
+        f'<p class="id-archive-label id-archive-label--{escape(tone)}">'
+        f'{escape(heading)} · {escape(plan["title"])}</p>'
+    )
     for field in ("procedure", "metric", "threshold", "time", "cost"):
         st.markdown(f"**{CHANGE_FIELDS[field]}**")
         st.markdown(plain(plan[field]))

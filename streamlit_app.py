@@ -1,4 +1,4 @@
-"""Serve the Idea Diligence workspace, demo cases, and recorded decision.
+"""Serve the founder workspace, sample ideas, and public decision record.
 
 Private decisions use a separate temporary database for each browser session.
 The published case reads only the checked-in, public evidence artifact.
