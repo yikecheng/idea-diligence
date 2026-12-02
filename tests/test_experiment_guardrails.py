@@ -4,7 +4,16 @@ import copy
 
 import pytest
 
+from idea_diligence.engine import load_demo_brief, run_analysis
 from idea_diligence.experiment_suggestions import suggest_experiment
+from idea_diligence.storage import (
+    add_founder_evidence,
+    list_experiment_suggestions,
+    list_followup_experiments,
+    load_workspace,
+    save_evidence_review,
+    save_run,
+)
 
 
 @pytest.fixture
@@ -49,6 +58,60 @@ def test_real_words_in_the_wrong_context_do_not_change_the_test(workspace, evide
     assert result["evidence"]["fit"] == evidence_fit
     assert result["after"] == result["before"] == plan and not result["changes"]
     assert report == before
+
+
+@pytest.mark.parametrize("kind", ["founder_supplied", "page_excerpt"])
+def test_default_confirmation_cannot_change_the_plan_without_scope(workspace, kind):
+    report, plan, review = workspace
+    report["mode"] = "demo" if kind == "founder_supplied" else "live"
+    if kind == "founder_supplied":
+        report["demo_slug"] = "repro-triage"
+        report["links"][0].update(stance="context", proposed_stance="challenges")
+    report["sources"][0]["kind"] = kind
+
+    result = suggest_experiment(report, plan, review)
+
+    assert result["action"] == "keep"
+    assert result["reason_code"] == "evidence_fit_needed"
+    assert result["after"] == plan and not result["changes"]
+    assert result["evidence"]["fit"] == "unassessed"
+
+
+def test_directional_source_can_propose_when_reviewer_confirms_scope(workspace):
+    report, plan, review = workspace
+    report["mode"] = "live"
+    report["sources"][0]["passage"] = "Independent bakeries can attach customer photos to a custom order."
+    result = suggest_experiment(report, plan, review, evidence_fit="same_context")
+    assert result["action"] == "refine"
+    assert result["reason_code"] == "useful_detail"
+    assert [row["field"] for row in result["changes"]] == ["procedure"]
+    assert result["after"]["threshold"] == plan["threshold"]
+
+
+def test_existing_acceptance_can_be_scoped_and_reassessed(tmp_path):
+    db = tmp_path / "acceptance.sqlite3"
+    report = run_analysis(load_demo_brief("repro-triage"), demo_slug="repro-triage")
+    run_id = save_run(report, db)
+    attached = add_founder_evidence(
+        run_id, "A2", "Synthetic research workspace", "https://example.org/research-workspace",
+        "You can share a link to the research coding environment for an existing project.",
+        stance="challenges", path=db,
+    )
+    sid = attached["source"]["id"]
+
+    save_evidence_review(run_id, "A2", sid, "accept", path=db)
+    [unassessed] = list_experiment_suggestions(run_id, db)
+    [review] = load_workspace(run_id, db)["reviews"]
+    assert review["verdict"] == "accept"
+    assert unassessed["reason_code"] == "evidence_fit_needed" and unassessed["status"] == "kept"
+
+    save_evidence_review(run_id, "A2", sid, "accept", path=db, evidence_fit="same_context")
+    latest, previous = list_experiment_suggestions(run_id, db)
+    [review] = load_workspace(run_id, db)["reviews"]
+    assert review["evidence_fit"] == "same_context"
+    assert latest["status"] == "proposed" and latest["action"] == "refine"
+    assert previous == unassessed
+    assert not list_followup_experiments(run_id, db)
 
 
 def test_vendor_capability_is_not_adoption_evidence(workspace):

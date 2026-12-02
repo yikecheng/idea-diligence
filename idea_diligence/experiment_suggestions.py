@@ -7,7 +7,7 @@ from .decision import OUTCOME_STATUSES
 from .engine import EXPERIMENT_FIELDS, _source_url
 
 
-POLICY_VERSION = "reviewed-evidence-v2"
+POLICY_VERSION = "reviewed-evidence-v3"
 EVIDENCE_EFFECTS = ("auto", "comparable_workflow", "measurement_detail", "counterexample", "context")
 EVIDENCE_FITS = ("unassessed", "same_context", "different_context", "unrelated")
 FIELD_ORDER = ("assumption_id", *EXPERIMENT_FIELDS, "count_rule")
@@ -219,8 +219,9 @@ def suggest_experiment(
     """Return a reviewable plan comparison, without changing the plan or recording an outcome.
 
     Explicit effects describe a human-verified implication of the evidence. The
-    default policy uses validated page links and founder-confirmed challenges to defensibility.
-    Evidence fit records the reviewer's judgment about applicability to the test.
+    A default directional edit requires a confirmed evidence fit, or a published
+    passage loaded by the checked-in tutorial. Guided edits use the reviewer’s
+    explicit finding and effect to propose a change.
     """
     if review.get("verdict") != "accept":
         return None
@@ -255,6 +256,16 @@ def suggest_experiment(
         "review_note": review.get("note", ""), "reviewed_at": review.get("updated_at"),
     }
     after, reason_code, reason, rationale = _recommend(plan, evidence, effect, rows, participant_limit, plan_status)
+    curated_passage = (report.get("mode") == "demo" and bool(report.get("demo_slug"))
+                       and evidence["kind"] == "page_excerpt")
+    if after != plan and effect == "auto" and evidence_fit == "unassessed" and not curated_passage:
+        after = plan
+        reason_code = "evidence_fit_needed"
+        reason = (
+            "The passage is saved. Confirm that it covers the audience, market, and workflow in this test "
+            "before using it to change the protocol."
+        )
+        rationale = {}
     changes = []
     if plan is not None and after is not None:
         changes = [

@@ -26,7 +26,7 @@ The public deployment entry point is `streamlit_app.py`. It keeps analyses and e
 1. **Overview** shows the current research priority and active experiment. Review evidence, decide whether to adopt a suggested change, or record a change in assumption risk.
 2. **Research** saves public discussion searches and lets you attach a source excerpt to a specific assumption.
 3. **Evidence** shows source passages and lets you accept, question, or exclude a link. A founder-supplied excerpt contributes context, and your proposed interpretation stays visible.
-4. **Experiment** records a measurable test, the provenance of each result, and a decision to continue, revise, or stop. The app can compare completed counts against a preregistered minimum when both numbers were declared. Earlier plans and outcomes remain available when you add follow-ups.
+4. **Experiment** records a measurable test, result provenance, and a decision to continue, revise, or stop. **Share the experiment** downloads the saved protocol and, for count rules, a version-bound CSV template. After running the test, return the anonymous scorecard to check it against the saved minimums. Earlier plans and outcomes remain available.
 5. **Run trace** records the initial analysis and subsequent changes. **Overview** exports a decision memo with the risk revisions, sources, and test history. Open the HTML memo in a browser to print or save it as PDF.
 
 Analyses and study records are stored in SQLite on this device. Earlier midpoint databases gain the additional tables when they open.
@@ -40,6 +40,8 @@ Select **New idea → Local evidence review**. Enter one to five assumptions and
 **Confirm evidence** records the review and creates a recommendation to keep, refine, or redirect the active planned experiment. The key-free policy shows the source, reasons, and each changed field. A recommendation to keep identifies the reason, such as insufficient evidence, conflicting evidence, or a plan that already addresses the finding. Optional fields record how closely the page matches the audience and workflow, a verified finding, and the recruitment limit. **Use suggested follow-up** saves a separate plan. **Keep current plan** records your decision. Earlier plans, outcomes, and suggestions remain in the history.
 
 **Run trace → Download run record (JSON)** exports the brief, searches (including empty or failed attempts), source and review history, experiment versions, suggestion decisions, and trial records. Download it before leaving the temporary public session.
+
+A supplied excerpt without an applicability review stays available as context. Select **Fit to this experiment** before accepting a directional finding as a basis for a protocol change. Confirm only the audience and workflow overlap supported by the passage.
 
 ### Live AI research
 
@@ -74,6 +76,7 @@ python -m scripts.verify_published_case
 
 - [Architecture and engineering decisions](ARCHITECTURE.md)
 - [Validation and final evaluation plan](VALIDATION.md)
+- [Investor review and browser rehearsal records](docs/INVESTOR_REVIEW.md)
 - [Professor and founder review with engineering benchmark](docs/REVIEW_AND_BENCHMARK.md)
 - [Midpoint rehearsal and recording script](MIDPOINT_WALKTHROUGH.md)
 - [Startup pitch walkthrough](PITCH_WALKTHROUGH.md)

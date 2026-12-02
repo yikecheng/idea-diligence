@@ -1,0 +1,623 @@
+{
+  "schema_version": 1,
+  "run": {
+    "mode": "local",
+    "status": "complete",
+    "brief": {
+      "title": "Advising Slot Concierge",
+      "customer": "First-year college students who need to book time with an academic adviser.",
+      "problem": "Students spend time finding which adviser is right for their next step before they book a slot.",
+      "solution": "A booking page with a short routing questionnaire that directs each student to the appropriate adviser.",
+      "known": ""
+    },
+    "assumptions": [
+      {
+        "id": "A1",
+        "category": "desirability",
+        "statement": "A short routing questionnaire helps first-year students choose the right adviser faster than a plain booking page.",
+        "reason": "Ranked using your impact and uncertainty ratings.",
+        "impact": 4,
+        "uncertainty": 4,
+        "risk": 16,
+        "status": "open"
+      },
+      {
+        "id": "A2",
+        "category": "defensibility",
+        "statement": "A shareable booking page on its own is a meaningful differentiator for an advising product.",
+        "reason": "Ranked using your impact and uncertainty ratings.",
+        "impact": 4,
+        "uncertainty": 4,
+        "risk": 16,
+        "status": "open"
+      }
+    ],
+    "sources": [
+      {
+        "id": "R1",
+        "title": "VA Medical Appointment Scheduling Contest – $9M in prizes",
+        "url": "https://news.ycombinator.com/item?id=5215601",
+        "passage": "Hacker News discussion · Posted 2013-02-13 · 40 comments",
+        "kind": "discussion_lead",
+        "retrieved_at": "2026-12-02"
+      },
+      {
+        "id": "R2",
+        "title": "Show HN: Google Calendar Appointment Scheduling",
+        "url": "https://news.ycombinator.com/item?id=6224599",
+        "passage": "Hacker News discussion · Posted 2013-08-16 · 33 comments",
+        "kind": "discussion_lead",
+        "retrieved_at": "2026-12-02"
+      },
+      {
+        "id": "R3",
+        "title": "Artificial Intelligence: The Future of Appointment Scheduling",
+        "url": "https://news.ycombinator.com/item?id=17186275",
+        "passage": "Hacker News discussion · Posted 2018-05-30 · 0 comments",
+        "kind": "discussion_lead",
+        "retrieved_at": "2026-12-02"
+      },
+      {
+        "id": "R4",
+        "title": "Show HN: Appointmind – Online Appointment Scheduling",
+        "url": "https://news.ycombinator.com/item?id=10060161",
+        "passage": "Hacker News discussion · Posted 2015-08-14 · 1 comment",
+        "kind": "discussion_lead",
+        "retrieved_at": "2026-12-02"
+      },
+      {
+        "id": "R5",
+        "title": "Google launches booking pages with appointment scheduling in Google Calendar",
+        "url": "https://news.ycombinator.com/item?id=30831069",
+        "passage": "Hacker News discussion · Posted 2022-03-28 · 0 comments",
+        "kind": "discussion_lead",
+        "retrieved_at": "2026-12-02"
+      },
+      {
+        "id": "FS1",
+        "title": "Google Calendar Help · Appointment schedules",
+        "url": "https://support.google.com/calendar/answer/11608416?hl=en-419",
+        "passage": "Share a link to your booking page or embed it on your website.",
+        "kind": "founder_supplied",
+        "retrieved_at": "2026-12-02"
+      }
+    ],
+    "links": [
+      {
+        "assumption_id": "A2",
+        "source_id": "FS1",
+        "stance": "context",
+        "proposed_stance": "challenges",
+        "reason": "A plain shareable booking page is already available in a comparable booking workflow. The adviser-routing benefit needs its own comparison.",
+        "added_at": "2026-12-02T21:17:01+00:00"
+      }
+    ],
+    "experiment": {
+      "assumption_id": "A1",
+      "title": "Compare adviser selection with and without routing",
+      "procedure": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+      "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+      "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+      "time": "Four 10-minute sessions",
+      "cost": "No paid software, excluding time and incentives",
+      "count_rule": {
+        "minimum_observations": 4,
+        "minimum_qualifying": 3
+      }
+    },
+    "trace": [
+      {
+        "stage": "Working mode",
+        "detail": "Ranked founder-authored assumptions and saved the supplied inputs locally. No language-model calls."
+      },
+      {
+        "stage": "Assumptions",
+        "detail": "Ranked 2 by impact × uncertainty. Unlinked assumptions remain open."
+      },
+      {
+        "stage": "Experiment",
+        "detail": "Saved your test for A1."
+      }
+    ],
+    "usage": {
+      "model_calls": 0,
+      "search_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_seconds": 0.0,
+      "model": null,
+      "estimated_model_cost_usd": null
+    },
+    "warnings": []
+  },
+  "workspace": {
+    "reviews": [
+      {
+        "assumption_id": "A2",
+        "source_id": "FS1",
+        "verdict": "accept",
+        "note": "",
+        "updated_at": "2026-12-02T21:17:16+00:00",
+        "evidence_fit": "same_context"
+      }
+    ],
+    "outcome": null,
+    "plan": null,
+    "priority_updates": [],
+    "followups": [
+      {
+        "id": 2,
+        "created_at": "2026-12-02T21:17:16+00:00",
+        "plan": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Use the capability documented by Google Calendar Help · Appointment schedules in both conditions if available. “Share a link to your booking page or embed it on your website.” Then vary the proposed benefit.\n\nRecruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "outcome": null
+      }
+    ],
+    "suggestions": [
+      {
+        "policy_version": "reviewed-evidence-v3",
+        "effect": "auto",
+        "participant_limit": null,
+        "action": "refine",
+        "reason_code": "useful_detail",
+        "reason": "Keep testing A1. Hold the documented incumbent capability constant so it cannot account for the measured difference. The existing metric and decision threshold still apply.",
+        "before": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "after": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Use the capability documented by Google Calendar Help · Appointment schedules in both conditions if available. “Share a link to your booking page or embed it on your website.” Then vary the proposed benefit.\n\nRecruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "changes": [
+          {
+            "field": "procedure",
+            "before": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+            "after": "Use the capability documented by Google Calendar Help · Appointment schedules in both conditions if available. “Share a link to your booking page or embed it on your website.” Then vary the proposed benefit.\n\nRecruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+            "reason": "Hold the documented incumbent capability constant so it cannot account for the measured difference."
+          }
+        ],
+        "evidence": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "title": "Google Calendar Help · Appointment schedules",
+          "url": "https://support.google.com/calendar/answer/11608416?hl=en-419",
+          "kind": "founder_supplied",
+          "passage": "Share a link to your booking page or embed it on your website.",
+          "stance": "context",
+          "proposed_stance": "challenges",
+          "link_reason": "A plain shareable booking page is already available in a comparable booking workflow. The adviser-routing benefit needs its own comparison.",
+          "confirmed_finding": "",
+          "fit": "same_context",
+          "review_note": "",
+          "reviewed_at": "2026-12-02T21:17:16+00:00"
+        },
+        "review_input": {
+          "effect": "auto",
+          "finding": "",
+          "participant_limit": null,
+          "evidence_fit": "same_context"
+        },
+        "id": 4,
+        "base_experiment_id": null,
+        "created_at": "2026-12-02T21:17:16+00:00",
+        "status": "applied",
+        "followup_id": 2,
+        "resolved_at": "2026-12-02T21:17:16+00:00",
+        "resolution_reason": "Saved as a separate follow-up test."
+      },
+      {
+        "policy_version": "reviewed-evidence-v3",
+        "effect": "auto",
+        "participant_limit": null,
+        "action": "keep",
+        "reason_code": "evidence_out_of_scope",
+        "reason": "The verified fact is unrelated to the procedure, comparison, or success criterion in this experiment.",
+        "before": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "after": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "changes": [],
+        "evidence": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "title": "Google Calendar Help · Appointment schedules",
+          "url": "https://support.google.com/calendar/answer/11608416?hl=en-419",
+          "kind": "founder_supplied",
+          "passage": "Share a link to your booking page or embed it on your website.",
+          "stance": "context",
+          "proposed_stance": "challenges",
+          "link_reason": "A plain shareable booking page is already available in a comparable booking workflow. The adviser-routing benefit needs its own comparison.",
+          "confirmed_finding": "",
+          "fit": "unrelated",
+          "review_note": "",
+          "reviewed_at": "2026-12-02T21:17:15+00:00"
+        },
+        "review_input": {
+          "effect": "auto",
+          "finding": "",
+          "participant_limit": null,
+          "evidence_fit": "unrelated"
+        },
+        "id": 3,
+        "base_experiment_id": null,
+        "created_at": "2026-12-02T21:17:15+00:00",
+        "status": "kept",
+        "followup_id": null,
+        "resolved_at": null,
+        "resolution_reason": ""
+      },
+      {
+        "policy_version": "reviewed-evidence-v3",
+        "effect": "auto",
+        "participant_limit": null,
+        "action": "keep",
+        "reason_code": "evidence_fit_needed",
+        "reason": "The passage is saved. Confirm that it covers the audience, market, and workflow in this test before using it to change the protocol.",
+        "before": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "after": {
+          "assumption_id": "A1",
+          "title": "Compare adviser selection with and without routing",
+          "procedure": "Recruit four volunteers. Give each two comparable fictional advising scenarios in alternating order. Compare an email-style adviser directory and a routing questionnaire followed by a booking page. Use a fixed answer key.",
+          "metric": "Count participants who select the correct adviser at least 30 seconds faster with routing.",
+          "threshold": "Continue to a larger pilot if at least 3 of 4 qualify. Otherwise inspect which questions or choices caused confusion.",
+          "time": "Four 10-minute sessions",
+          "cost": "No paid software, excluding time and incentives",
+          "count_rule": {
+            "minimum_observations": 4,
+            "minimum_qualifying": 3
+          }
+        },
+        "changes": [],
+        "evidence": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "title": "Google Calendar Help · Appointment schedules",
+          "url": "https://support.google.com/calendar/answer/11608416?hl=en-419",
+          "kind": "founder_supplied",
+          "passage": "Share a link to your booking page or embed it on your website.",
+          "stance": "context",
+          "proposed_stance": "challenges",
+          "link_reason": "A plain shareable booking page is already available in a comparable booking workflow. The adviser-routing benefit needs its own comparison.",
+          "confirmed_finding": "",
+          "fit": "unassessed",
+          "review_note": "",
+          "reviewed_at": "2026-12-02T21:17:01+00:00"
+        },
+        "review_input": {
+          "effect": "auto",
+          "finding": "",
+          "participant_limit": null,
+          "evidence_fit": "unassessed"
+        },
+        "id": 2,
+        "base_experiment_id": null,
+        "created_at": "2026-12-02T21:17:01+00:00",
+        "status": "kept",
+        "followup_id": null,
+        "resolved_at": null,
+        "resolution_reason": ""
+      }
+    ],
+    "priority": {
+      "id": "A1",
+      "category": "desirability",
+      "statement": "A short routing questionnaire helps first-year students choose the right adviser faster than a plain booking page.",
+      "reason": "Ranked using your impact and uncertainty ratings.",
+      "impact": 4,
+      "uncertainty": 4,
+      "risk": 16,
+      "status": "open",
+      "reviewed_status": null,
+      "reviewed_count": 0,
+      "accepted_count": 0,
+      "questioned_count": 0,
+      "excluded_count": 0,
+      "unreviewed_count": 0,
+      "current_impact": 4,
+      "current_uncertainty": 4,
+      "current_risk": 16,
+      "current_status": "open",
+      "priority_update": null,
+      "pending_addition": false
+    },
+    "rounds": [
+      {
+        "id": 1,
+        "query": "appointment scheduling",
+        "created_at": "2026-12-02T21:16:33+00:00",
+        "added_count": 5,
+        "results": [
+          {
+            "id": "R1",
+            "title": "VA Medical Appointment Scheduling Contest – $9M in prizes",
+            "url": "https://news.ycombinator.com/item?id=5215601",
+            "passage": "Hacker News discussion · Posted 2013-02-13 · 40 comments",
+            "kind": "discussion_lead",
+            "retrieved_at": "2026-12-02"
+          },
+          {
+            "id": "R2",
+            "title": "Show HN: Google Calendar Appointment Scheduling",
+            "url": "https://news.ycombinator.com/item?id=6224599",
+            "passage": "Hacker News discussion · Posted 2013-08-16 · 33 comments",
+            "kind": "discussion_lead",
+            "retrieved_at": "2026-12-02"
+          },
+          {
+            "id": "R3",
+            "title": "Artificial Intelligence: The Future of Appointment Scheduling",
+            "url": "https://news.ycombinator.com/item?id=17186275",
+            "passage": "Hacker News discussion · Posted 2018-05-30 · 0 comments",
+            "kind": "discussion_lead",
+            "retrieved_at": "2026-12-02"
+          },
+          {
+            "id": "R4",
+            "title": "Show HN: Appointmind – Online Appointment Scheduling",
+            "url": "https://news.ycombinator.com/item?id=10060161",
+            "passage": "Hacker News discussion · Posted 2015-08-14 · 1 comment",
+            "kind": "discussion_lead",
+            "retrieved_at": "2026-12-02"
+          },
+          {
+            "id": "R5",
+            "title": "Google launches booking pages with appointment scheduling in Google Calendar",
+            "url": "https://news.ycombinator.com/item?id=30831069",
+            "passage": "Hacker News discussion · Posted 2022-03-28 · 0 comments",
+            "kind": "discussion_lead",
+            "retrieved_at": "2026-12-02"
+          }
+        ],
+        "result_count": 5,
+        "source_ids": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "discovery": {
+          "lead_checks": [
+            {
+              "url": "https://news.ycombinator.com/item?id=5215601",
+              "relevance": "topic_match",
+              "matched": [
+                "appointment",
+                "scheduling"
+              ]
+            },
+            {
+              "url": "https://news.ycombinator.com/item?id=6224599",
+              "relevance": "topic_match",
+              "matched": [
+                "appointment",
+                "scheduling"
+              ]
+            },
+            {
+              "url": "https://news.ycombinator.com/item?id=17186275",
+              "relevance": "topic_match",
+              "matched": [
+                "appointment",
+                "scheduling"
+              ]
+            },
+            {
+              "url": "https://news.ycombinator.com/item?id=10060161",
+              "relevance": "topic_match",
+              "matched": [
+                "appointment",
+                "scheduling"
+              ]
+            },
+            {
+              "url": "https://news.ycombinator.com/item?id=30831069",
+              "relevance": "topic_match",
+              "matched": [
+                "appointment",
+                "scheduling"
+              ]
+            }
+          ],
+          "fallback": {
+            "triggered": false,
+            "reason": "relevant_discussion_present",
+            "attempts": [],
+            "discussion_error": null
+          },
+          "candidates": []
+        }
+      }
+    ],
+    "activity": [
+      {
+        "id": 15,
+        "kind": "suggestion_resolution",
+        "created_at": "2026-12-02T21:17:16+00:00",
+        "detail": {
+          "suggestion_id": 4,
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "status": "applied",
+          "reason": "Saved as a separate follow-up test.",
+          "experiment_id": 2
+        }
+      },
+      {
+        "id": 14,
+        "kind": "followup_plan",
+        "created_at": "2026-12-02T21:17:16+00:00",
+        "detail": {
+          "assumption_id": "A1",
+          "experiment_id": 2
+        }
+      },
+      {
+        "id": 13,
+        "kind": "experiment_suggestion",
+        "created_at": "2026-12-02T21:17:16+00:00",
+        "detail": {
+          "suggestion_id": 4,
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "action": "refine",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": 12,
+        "kind": "evidence_review",
+        "created_at": "2026-12-02T21:17:16+00:00",
+        "detail": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "verdict": "accept",
+          "previous_verdict": "accept",
+          "note": "",
+          "previous_note": "",
+          "evidence_fit": "same_context",
+          "previous_evidence_fit": "unrelated"
+        }
+      },
+      {
+        "id": 11,
+        "kind": "experiment_suggestion",
+        "created_at": "2026-12-02T21:17:15+00:00",
+        "detail": {
+          "suggestion_id": 3,
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "action": "keep",
+          "status": "kept"
+        }
+      },
+      {
+        "id": 10,
+        "kind": "evidence_review",
+        "created_at": "2026-12-02T21:17:15+00:00",
+        "detail": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "verdict": "accept",
+          "previous_verdict": "accept",
+          "note": "",
+          "previous_note": "",
+          "evidence_fit": "unrelated",
+          "previous_evidence_fit": null
+        }
+      },
+      {
+        "id": 9,
+        "kind": "experiment_suggestion",
+        "created_at": "2026-12-02T21:17:01+00:00",
+        "detail": {
+          "suggestion_id": 2,
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "action": "keep",
+          "status": "kept"
+        }
+      },
+      {
+        "id": 8,
+        "kind": "evidence_review",
+        "created_at": "2026-12-02T21:17:01+00:00",
+        "detail": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "verdict": "accept",
+          "previous_verdict": null,
+          "note": "",
+          "previous_note": null,
+          "evidence_fit": "unassessed",
+          "previous_evidence_fit": null
+        }
+      },
+      {
+        "id": 7,
+        "kind": "founder_evidence",
+        "created_at": "2026-12-02T21:17:01+00:00",
+        "detail": {
+          "assumption_id": "A2",
+          "source_id": "FS1",
+          "proposed_stance": "challenges",
+          "discovery_origin": null
+        }
+      },
+      {
+        "id": 6,
+        "kind": "research_round",
+        "created_at": "2026-12-02T21:16:33+00:00",
+        "detail": {
+          "round_id": 1,
+          "result_count": 5,
+          "added_count": 5
+        }
+      }
+    ]
+  }
+}

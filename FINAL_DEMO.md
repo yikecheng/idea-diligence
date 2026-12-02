@@ -38,4 +38,6 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 “The follow-up is ready to run. The next thing I want to learn is whether a real founder makes a better decision with this workflow.”
 
+**Optional for an extended live demo.** After saving the follow-up, open **View experiment plans → Share the experiment** to show the protocol and version-bound scorecard. “I can send these to someone on the team. When they send back the results, the app checks them against the rule we agreed on.” The recorded import uses simulated rows. [Browser rehearsal](docs/INVESTOR_REVIEW.md)
+
 The December 3 video is due by class. The repository is due by 6 p.m. Eastern. Test the video link as a signed-out viewer and submit the link alongside the repository through the class instructions. [Study protocol](docs/ONE_CASE_PROTOCOL.md)

@@ -23,6 +23,7 @@ from idea_diligence.report import (
     escape_markdown as plain, render_html, render_markdown,
 )
 from idea_diligence.research_ui import show_research
+from idea_diligence.scorecard import MAX_BYTES, experiment_handoff, parse_scorecard, scorecard_template
 from idea_diligence.storage import (
     is_visitor_demo, list_experiment_suggestions, list_followup_experiments, load_research, load_run, load_workspace,
     recent_runs, resolve_experiment_suggestion, save_evidence_review, save_experiment_outcome,
@@ -51,6 +52,7 @@ EVIDENCE_FIT = {
 KEEP_LABELS = {
     "plan_already_answers": ("Current test covers this", "supported"),
     "insufficient_evidence": ("More evidence needed", "open"),
+    "evidence_fit_needed": ("Check the source’s fit", "open"),
     "conflicting_evidence": ("Evidence conflicts", "mixed"),
     "evidence_out_of_scope": ("Outside this test’s scope", "open"),
     "recruitment_limit": ("Recruitment limit", "open"),
@@ -383,13 +385,17 @@ def show_experiment_suggestion(item: dict, run_id: int, location: str, *, compac
                     save_and_refresh(resolve_experiment_suggestion, run_id, item["id"], "dismiss")
 
 
-def evidence_review_fields(review: dict | None, suggestion: dict | None) -> dict:
+def evidence_fit_field(values: dict) -> str:
+    return st.selectbox("Fit to this experiment", list(EVIDENCE_FIT),
+                        index=list(EVIDENCE_FIT).index(values.get("evidence_fit", "unassessed")),
+                        format_func=EVIDENCE_FIT.get,
+                        help="Check that the source describes a comparable audience and workflow before applying it.")
+
+
+def evidence_review_fields(review: dict | None, suggestion: dict | None, *, show_fit: bool = True) -> dict:
     values = suggestion["review_input"] if suggestion else {}
     note = st.text_area("Review note (optional)", value=review["note"] if review else "", max_chars=2000)
-    fit = st.selectbox("Fit to this experiment", list(EVIDENCE_FIT),
-                       index=list(EVIDENCE_FIT).index(values.get("evidence_fit", "unassessed")),
-                       format_func=EVIDENCE_FIT.get,
-                       help="Source facts can match one market or workflow and still be out of scope here.")
+    fit = evidence_fit_field(values) if show_fit else None
     effect = st.selectbox("Effect on the experiment (optional)", list(TEST_EFFECTS),
                           index=list(TEST_EFFECTS).index(values.get("effect", "auto")), format_func=TEST_EFFECTS.get)
     finding = st.text_input("Verified finding (optional)", value=values.get("finding", ""), max_chars=FINDING_LIMIT,
@@ -449,8 +455,16 @@ def show_decision_review(report: dict, assumptions: list[dict], workspace: dict,
         if row["category"] == "defensibility":
             st.caption("An existing feature can challenge novelty. Customer preference and demand still need their own test.")
         with st.form(f"decision-review-{run_id}-{aid}-{sid}"):
+            check_fit = link.get("proposed_stance", link["stance"]) != "context" and (
+                source["kind"] != "page_excerpt" or report["mode"] != "demo"
+            )
+            values = suggestion["review_input"] if suggestion else review or {}
+            if check_fit:
+                fit = evidence_fit_field(values)
             with st.expander("Review details (optional)"):
-                options = evidence_review_fields(review, suggestion)
+                options = evidence_review_fields(review, suggestion, show_fit=not check_fit)
+            if check_fit:
+                options["evidence_fit"] = fit
             confirm, question, exclude = st.columns([1.4, 1, 1])
             if confirm.form_submit_button("Confirm evidence", type="primary" if not review else "secondary"):
                 save_and_refresh(save_evidence_review, run_id, aid, sid, "accept", **options)
@@ -541,7 +555,29 @@ def show_evidence(report: dict, assumptions: list[dict], workspace: dict, run_id
                 source_passage(source)
 
 
+def upload_scorecard(exp: dict, key: str) -> tuple[bytes | None, dict | None]:
+    upload = st.file_uploader("Upload observation scorecard (CSV)", type=["csv"], key=f"scorecard-{key}",
+                              help="Use codes such as P01 or T01. Keep the first two rows from the template.")
+    st.caption("Use the saved template and up to 2,000 anonymous observation codes.")
+    if upload is None:
+        return None, None
+    if upload.size > MAX_BYTES:
+        st.error("The scorecard is too large. Use up to 2,000 observations.")
+        return None, None
+    data = upload.getvalue()
+    try:
+        card = parse_scorecard(exp, data)
+    except ValueError as error:
+        st.error(str(error))
+        return None, None
+    st.caption(f"{card['qualifying']:,} of {card['participants']:,} met the measure.")
+    st.markdown(f"**Count check** · {outcome_assessment(exp, {**card, 'status': 'completed'})}")
+    return data, card
+
+
 def show_test_and_outcome(exp: dict, outcome: dict, run_id: int | None, experiment_id: int | None = None) -> None:
+    key = f"{run_id}-{experiment_id}"
+    count_rule = count_rule_text(exp)
     left, right = st.columns([1.07, 1.0], gap="large")
     with left, st.container(border=True):
         st.markdown(f"### {plain(exp['title'])}")
@@ -550,9 +586,17 @@ def show_test_and_outcome(exp: dict, outcome: dict, run_id: int | None, experime
                              ("Decision threshold", "threshold")):
             st.markdown(f"**{label}**")
             st.markdown(plain(exp[field]))
-        if rule := count_rule_text(exp):
-            st.caption(rule)
+        if count_rule:
+            st.caption(count_rule)
         st.caption(f"Time · {exp['time']}  |  Estimated cost · {exp['cost']}")
+        with st.expander("Share the experiment"):
+            version = f"Follow-up {experiment_id}" if experiment_id else "Original plan"
+            st.caption("Give a teammate the saved procedure and decision rule.")
+            st.download_button("Download experiment protocol", experiment_handoff(exp, version),
+                               "idea-diligence-experiment.md", "text/markdown", on_click="ignore", key=f"handoff-{key}")
+            if count_rule:
+                st.download_button("Download scorecard template", scorecard_template(exp),
+                                   "idea-diligence-scorecard.csv", "text/csv", on_click="ignore", key=f"template-{key}")
     with right, st.container(border=True):
         st.markdown("### Record the outcome")
         st.caption("Run the test outside Idea Diligence. Record your observations and your decision here.")
@@ -560,10 +604,16 @@ def show_test_and_outcome(exp: dict, outcome: dict, run_id: int | None, experime
             st.markdown(f"**{OUTCOME_PROVENANCE_LABELS[outcome.get('provenance')]}**")
             if assessment := outcome_assessment(exp, outcome):
                 st.caption(assessment)
+        saved_card = outcome.get("scorecard")
+        if saved_card:
+            st.caption(f"Saved scorecard · {saved_card['participants']:,} coded observations")
         if run_id is None:
             st.info("Save the analysis before recording outcomes.")
             return
-        with st.form(f"outcome-{run_id}-{experiment_id}"):
+        csv_mode = bool(count_rule) and st.radio("Result entry", ("Enter counts", "Upload scorecard"),
+                                                 horizontal=True, key=f"entry-{key}") == "Upload scorecard"
+        scorecard_csv, card = upload_scorecard(exp, key) if csv_mode else (None, None)
+        with st.form(f"outcome-{key}"):
             status = st.selectbox("Test status", OUTCOME_STATUSES, format_func=str.title,
                                   index=OUTCOME_STATUSES.index(outcome.get("status", "planned")))
             provenance_options = (None, "observed", "simulated")
@@ -571,27 +621,38 @@ def show_test_and_outcome(exp: dict, outcome: dict, run_id: int | None, experime
                 "Outcome provenance", provenance_options,
                 index=provenance_options.index(outcome.get("provenance")),
                 format_func=lambda value: OUTCOME_PROVENANCE_LABELS[value] if value else "Choose how results were obtained",
+                disabled=bool(saved_card and not csv_mode),
             )
-            a, b = st.columns(2)
-            with a:
-                observed = st.number_input("Total observed", min_value=0, max_value=1_000_000,
-                                           value=outcome.get("participants"), step=1)
-            with b:
-                qualifying = st.number_input("Met criterion", min_value=0, max_value=1_000_000,
-                                             value=outcome.get("qualifying"), step=1)
+            if csv_mode:
+                observed = card["participants"] if card else None
+                qualifying = card["qualifying"] if card else None
+            else:
+                a, b = st.columns(2)
+                with a:
+                    observed = st.number_input("Total observed", min_value=0, max_value=1_000_000,
+                                               value=outcome.get("participants"), step=1, disabled=bool(saved_card))
+                with b:
+                    qualifying = st.number_input("Met criterion", min_value=0, max_value=1_000_000,
+                                                 value=outcome.get("qualifying"), step=1, disabled=bool(saved_card))
             notes = st.text_area("Observations", value=outcome.get("notes", ""), max_chars=4000)
             decision = st.selectbox("Founder decision", OUTCOME_DECISIONS, format_func=DECISION.get,
                                     index=OUTCOME_DECISIONS.index(outcome.get("decision", "undecided")))
-            if st.form_submit_button("Save experiment outcome", type="primary"):
-                if provenance is None and (status == "completed" or observed is not None
+            replacing = bool(saved_card and csv_mode and card)
+            replace_confirmed = not replacing or st.checkbox(
+                "Replace the saved scorecard", help="The earlier scorecard stays in the run history.",
+            )
+            if st.form_submit_button("Save experiment outcome", type="primary", disabled=csv_mode and card is None):
+                if not replace_confirmed:
+                    st.error("Confirm the replacement before saving a new scorecard.")
+                elif provenance is None and (status == "completed" or observed is not None
                                            or qualifying is not None or notes.strip() or decision != "undecided"):
                     st.error("Label these results as observed or simulated before saving.")
                 elif experiment_id is None:
                     save_and_refresh(save_experiment_outcome, run_id, status, observed, qualifying, notes, decision,
-                                     provenance=provenance)
+                                     provenance=provenance, scorecard_csv=scorecard_csv)
                 else:
                     save_and_refresh(save_followup_outcome, run_id, experiment_id, status, observed, qualifying, notes,
-                                     decision, provenance=provenance)
+                                     decision, provenance=provenance, scorecard_csv=scorecard_csv)
 
 
 def show_experiment(report: dict, workspace: dict, run_id: int | None) -> None:
@@ -720,6 +781,8 @@ def show_trace(report: dict, workspace: dict) -> None:
                     suffix += f' · {DECISION[detail["decision"]]}'
                 if "provenance" in detail:
                     suffix += f' · {OUTCOME_PROVENANCE_LABELS[detail["provenance"]]}'
+                if card := detail.get("scorecard"):
+                    suffix += f' · Scorecard · {card["qualifying"]}/{card["participants"]} met the measure'
                 if detail.get("suggestion_id"):
                     suffix += f' · Suggestion {detail["suggestion_id"]} · {SUGGESTION_STATUSES[detail["status"]]}'
                 st.caption(f'{event["created_at"]} · {label} · {ref}{suffix}')

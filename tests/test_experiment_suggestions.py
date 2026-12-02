@@ -139,7 +139,9 @@ def test_confirmed_founder_challenge_drives_suggestion_while_context_waits(repor
     original = report["experiment"]
     assert suggest_experiment(report, original, accepted)["action"] == "keep"
     report["links"][0]["proposed_stance"] = "challenges"
-    suggestion = suggest_experiment(report, original, accepted)
+    unassessed = suggest_experiment(report, original, accepted)
+    assert unassessed["action"] == "keep" and unassessed["reason_code"] == "evidence_fit_needed"
+    suggestion = suggest_experiment(report, original, accepted, evidence_fit="same_context")
     assert suggestion["action"] == "refine"
     assert suggestion["evidence"]["stance"] == "context"
     assert suggestion["evidence"]["proposed_stance"] == "challenges"

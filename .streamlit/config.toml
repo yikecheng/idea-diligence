@@ -1,10 +1,19 @@
 [theme]
-base = "light"
-primaryColor = "#185B4A"
-backgroundColor = "#F7F8F6"
-secondaryBackgroundColor = "#EEF3EF"
-textColor = "#13262D"
+base = "dark"
+primaryColor = "#A8D6BE"
+backgroundColor = "#0D1817"
+secondaryBackgroundColor = "#1B342C"
+textColor = "#EDF4EF"
 font = "sans serif"
+linkColor = "#B6DEC9"
+codeBackgroundColor = "#10201D"
+borderColor = "#6B8D7E"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#12211F"
+secondaryBackgroundColor = "#1B342C"
 
 [client]
 toolbarMode = "minimal"
@@ -14,3 +23,4 @@ gatherUsageStats = false
 
 [server]
 headless = true
+maxUploadSize = 1

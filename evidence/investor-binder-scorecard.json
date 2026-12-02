@@ -1,0 +1,491 @@
+{
+  "schema_version": 1,
+  "run": {
+    "mode": "demo",
+    "status": "complete",
+    "brief": {
+      "title": "Research Reproduction Triage",
+      "customer": "Graduate researchers who are trying to reproduce unfamiliar computational papers using public author artifacts.",
+      "problem": "When an unfamiliar artifact fails, researchers have to read logs and setup notes to figure out whether to fix the environment, find missing inputs, or inspect the author code.",
+      "solution": "A workspace that runs an author artifact and turns its failure into a reviewable report, with the exact log lines and a proposed next action.",
+      "known": "This is a hypothetical adoption case inspired by the public ReproScout project. The starting founder judgment and proposed test were authored for an internal rehearsal. Public documentation supplies product facts."
+    },
+    "assumptions": [
+      {
+        "id": "A1",
+        "category": "desirability",
+        "statement": "Source-linked failure reports help graduate researchers choose the right next action more effectively than raw logs and setup notes.",
+        "impact": 5,
+        "uncertainty": 5,
+        "reason": "The product earns its place only if the extra interpretation changes troubleshooting decisions.",
+        "risk": 25,
+        "status": "context"
+      },
+      {
+        "id": "A2",
+        "category": "defensibility",
+        "statement": "Launching a paper's code in a shareable, reproducible environment is enough to differentiate this product.",
+        "impact": 5,
+        "uncertainty": 4,
+        "reason": "Readers can already launch prepared computation in several environments. The differentiator may be what happens after a failure.",
+        "risk": 20,
+        "status": "challenged"
+      },
+      {
+        "id": "A4",
+        "category": "desirability",
+        "statement": "Researchers will open the attached logs before acting on a suggested diagnosis.",
+        "impact": 3,
+        "uncertainty": 4,
+        "reason": "The benefit of inspectable evidence depends on whether readers consult it at a decision point.",
+        "risk": 12,
+        "status": "open"
+      },
+      {
+        "id": "A5",
+        "category": "viability",
+        "statement": "A research lab would budget for repeated use of failure triage on their work.",
+        "impact": 3,
+        "uncertainty": 4,
+        "reason": "Measure triage usefulness before testing team-level purchasing.",
+        "risk": 12,
+        "status": "open"
+      },
+      {
+        "id": "A3",
+        "category": "feasibility",
+        "statement": "A prototype can run original scientific code and expose the resulting evidence in a portable report.",
+        "impact": 4,
+        "uncertainty": 2,
+        "reason": "Prior work shows the mechanics on bounded artifacts. Coverage across arbitrary papers is a separate question.",
+        "risk": 8,
+        "status": "supported"
+      }
+    ],
+    "sources": [
+      {
+        "id": "S1",
+        "title": "ReproScout · Project README",
+        "url": "https://github.com/Wuhubing/reproscout",
+        "passage": "help researchers run original scientific code, inspect evidence behind candidate answers, record attributed reviews, and export portable reports.",
+        "kind": "page_excerpt",
+        "retrieved_at": "2026-11-30"
+      },
+      {
+        "id": "S2",
+        "title": "Binder · Get started",
+        "url": "https://mybinder.readthedocs.io/en/latest/introduction.html",
+        "passage": "A Binder repository can be built by a BinderHub, which will generate a link that you can share with others",
+        "kind": "page_excerpt",
+        "retrieved_at": "2026-11-30"
+      },
+      {
+        "id": "S3",
+        "title": "Code Ocean · What is a Compute Capsule?",
+        "url": "https://docs.codeocean.com/osl-guide/getting-started/what-is-a-compute-capsule",
+        "passage": "Code, data (optional), and computational environment are the minimum required for computational reproducibility.",
+        "kind": "page_excerpt",
+        "retrieved_at": "2026-11-30"
+      }
+    ],
+    "links": [
+      {
+        "assumption_id": "A2",
+        "source_id": "S2",
+        "stance": "challenges",
+        "reason": "Binder already describes sharing an interactive repository via a link. Test what failure triage adds to a reader's workflow."
+      },
+      {
+        "assumption_id": "A2",
+        "source_id": "S3",
+        "stance": "challenges",
+        "reason": "Code Ocean packages computational environments and code. Packaged execution alone leaves the value of the proposed report untested."
+      },
+      {
+        "assumption_id": "A3",
+        "source_id": "S1",
+        "stance": "supports",
+        "reason": "The project documents original execution and evidence export in a bounded prototype."
+      },
+      {
+        "assumption_id": "A1",
+        "source_id": "S1",
+        "stance": "context",
+        "reason": "The README explains an evidence-review workflow. It supplies no raw-log versus report comparison with graduate researchers."
+      }
+    ],
+    "experiment": {
+      "assumption_id": "A1",
+      "title": "Compare the next action with a report and with raw logs",
+      "procedure": "Recruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer.",
+      "metric": "Count participants who are correct with the report and either incorrect with raw logs or correct at least a minute faster with the report.",
+      "threshold": "Continue to a larger pilot if at least 8 of 12 improve by the predefined measure. Below 8, review the cases where the report did not change the next action.",
+      "time": "One week to recruit and run 12 short sessions",
+      "cost": "No paid software required. Excludes staff time and participant incentives.",
+      "count_rule": {
+        "minimum_observations": 12,
+        "minimum_qualifying": 8
+      }
+    },
+    "trace": [
+      {
+        "stage": "Demo mode",
+        "detail": "Loaded the checked-in brief, draft assumptions, and excerpts. No external calls."
+      },
+      {
+        "stage": "Prioritize",
+        "detail": "Ranked five assumptions by impact × uncertainty."
+      },
+      {
+        "stage": "Check evidence",
+        "detail": "Accepted 4 links across 3 source records. Unlinked assumptions stay open."
+      },
+      {
+        "stage": "Next experiment",
+        "detail": "Checked that the proposed experiment targets A1, the highest-ranked unresolved risk."
+      }
+    ],
+    "usage": {
+      "model_calls": 0,
+      "search_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_seconds": 0.0,
+      "model": null,
+      "estimated_model_cost_usd": null
+    },
+    "warnings": [],
+    "demo_slug": "repro-triage",
+    "comparison_followup": {
+      "assumption_id": "A1",
+      "title": "Time six researchers with and without the report",
+      "procedure": "Pretest two unfamiliar failures for similar difficulty. Give six graduate researchers the same types of logs and setup notes in both tasks. Add the prepared report to one. Vary case and order. Time from opening the materials to submitting a next action, record report preparation time separately, and score against a fixed key with format masked. Record each format’s total correct count.",
+      "metric": "Count researchers who choose the correct action in both formats and save at least one minute when given the report.",
+      "threshold": "Expand if at least 4 of 6 qualify and total correctness with the report is at least as high. Otherwise inspect which decisions regressed and revise the report before retesting.",
+      "time": "One week for case pretesting and six short sessions",
+      "cost": "No paid software required. Excludes staff time and participant incentives.",
+      "count_rule": {
+        "minimum_observations": 6,
+        "minimum_qualifying": 4
+      }
+    }
+  },
+  "workspace": {
+    "reviews": [
+      {
+        "assumption_id": "A2",
+        "source_id": "S2",
+        "verdict": "accept",
+        "note": "",
+        "updated_at": "2026-12-02T21:15:22+00:00"
+      }
+    ],
+    "outcome": null,
+    "plan": null,
+    "priority_updates": [],
+    "followups": [
+      {
+        "id": 1,
+        "created_at": "2026-12-02T21:15:22+00:00",
+        "plan": {
+          "assumption_id": "A1",
+          "title": "Compare the next action with a report and with raw logs",
+          "procedure": "Use the capability documented by Binder · Get started in both conditions if available. “A Binder repository can be built by a BinderHub, which will generate a link that you can share with others” Then vary the proposed benefit.\n\nRecruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer.",
+          "metric": "Count participants who are correct with the report and either incorrect with raw logs or correct at least a minute faster with the report.",
+          "threshold": "Continue to a larger pilot if at least 8 of 12 improve by the predefined measure. Below 8, review the cases where the report did not change the next action.",
+          "time": "One week to recruit and run 12 short sessions",
+          "cost": "No paid software required. Excludes staff time and participant incentives.",
+          "count_rule": {
+            "minimum_observations": 12,
+            "minimum_qualifying": 8
+          }
+        },
+        "outcome": {
+          "provenance": "simulated",
+          "assumption_id": "A1",
+          "status": "completed",
+          "participants": 12,
+          "qualifying": 8,
+          "notes": "",
+          "decision": "undecided",
+          "scorecard": {
+            "plan_sha256": "95d6c5439234032ad7478b9ac2cc4d2a76e338c7e785a0a2b0c056df6d3b6ed3",
+            "rows": [
+              {
+                "observation_id": "P01",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P02",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P03",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P04",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P05",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P06",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P07",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P08",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P09",
+                "met_criterion": false
+              },
+              {
+                "observation_id": "P10",
+                "met_criterion": false
+              },
+              {
+                "observation_id": "P11",
+                "met_criterion": false
+              },
+              {
+                "observation_id": "P12",
+                "met_criterion": false
+              }
+            ],
+            "participants": 12,
+            "qualifying": 8
+          },
+          "updated_at": "2026-12-02T21:15:50+00:00"
+        }
+      }
+    ],
+    "suggestions": [
+      {
+        "policy_version": "reviewed-evidence-v3",
+        "effect": "auto",
+        "participant_limit": null,
+        "action": "refine",
+        "reason_code": "useful_detail",
+        "reason": "Keep testing A1. Hold the documented incumbent capability constant so it cannot account for the measured difference. The existing metric and decision threshold still apply.",
+        "before": {
+          "assumption_id": "A1",
+          "title": "Compare the next action with a report and with raw logs",
+          "procedure": "Recruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer.",
+          "metric": "Count participants who are correct with the report and either incorrect with raw logs or correct at least a minute faster with the report.",
+          "threshold": "Continue to a larger pilot if at least 8 of 12 improve by the predefined measure. Below 8, review the cases where the report did not change the next action.",
+          "time": "One week to recruit and run 12 short sessions",
+          "cost": "No paid software required. Excludes staff time and participant incentives.",
+          "count_rule": {
+            "minimum_observations": 12,
+            "minimum_qualifying": 8
+          }
+        },
+        "after": {
+          "assumption_id": "A1",
+          "title": "Compare the next action with a report and with raw logs",
+          "procedure": "Use the capability documented by Binder · Get started in both conditions if available. “A Binder repository can be built by a BinderHub, which will generate a link that you can share with others” Then vary the proposed benefit.\n\nRecruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer.",
+          "metric": "Count participants who are correct with the report and either incorrect with raw logs or correct at least a minute faster with the report.",
+          "threshold": "Continue to a larger pilot if at least 8 of 12 improve by the predefined measure. Below 8, review the cases where the report did not change the next action.",
+          "time": "One week to recruit and run 12 short sessions",
+          "cost": "No paid software required. Excludes staff time and participant incentives.",
+          "count_rule": {
+            "minimum_observations": 12,
+            "minimum_qualifying": 8
+          }
+        },
+        "changes": [
+          {
+            "field": "procedure",
+            "before": "Recruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer.",
+            "after": "Use the capability documented by Binder · Get started in both conditions if available. “A Binder repository can be built by a BinderHub, which will generate a link that you can share with others” Then vary the proposed benefit.\n\nRecruit 12 graduate researchers who have tried to reproduce a paper. Use two unfamiliar failures of matched difficulty with correct next actions set in advance. Each person sees a source-linked report for one task and raw logs with setup notes for the other. Counterbalance which case and format come first. Give four minutes per task. Grade choices against the answer key before asking which format people prefer.",
+            "reason": "Hold the documented incumbent capability constant so it cannot account for the measured difference."
+          }
+        ],
+        "evidence": {
+          "assumption_id": "A2",
+          "source_id": "S2",
+          "title": "Binder · Get started",
+          "url": "https://mybinder.readthedocs.io/en/latest/introduction.html",
+          "kind": "page_excerpt",
+          "passage": "A Binder repository can be built by a BinderHub, which will generate a link that you can share with others",
+          "stance": "challenges",
+          "proposed_stance": null,
+          "link_reason": "Binder already describes sharing an interactive repository via a link. Test what failure triage adds to a reader's workflow.",
+          "confirmed_finding": "",
+          "fit": "unassessed",
+          "review_note": "",
+          "reviewed_at": "2026-12-02T21:15:22+00:00"
+        },
+        "review_input": {
+          "effect": "auto",
+          "finding": "",
+          "participant_limit": null,
+          "evidence_fit": "unassessed"
+        },
+        "id": 1,
+        "base_experiment_id": null,
+        "created_at": "2026-12-02T21:15:22+00:00",
+        "status": "applied",
+        "followup_id": 1,
+        "resolved_at": "2026-12-02T21:15:22+00:00",
+        "resolution_reason": "Saved as a separate follow-up test."
+      }
+    ],
+    "priority": {
+      "id": "A1",
+      "category": "desirability",
+      "statement": "Source-linked failure reports help graduate researchers choose the right next action more effectively than raw logs and setup notes.",
+      "impact": 5,
+      "uncertainty": 5,
+      "reason": "The product earns its place only if the extra interpretation changes troubleshooting decisions.",
+      "risk": 25,
+      "status": "context",
+      "reviewed_status": null,
+      "reviewed_count": 0,
+      "accepted_count": 0,
+      "questioned_count": 0,
+      "excluded_count": 0,
+      "unreviewed_count": 1,
+      "current_impact": 5,
+      "current_uncertainty": 5,
+      "current_risk": 25,
+      "current_status": "context",
+      "priority_update": null,
+      "pending_addition": false
+    },
+    "rounds": [],
+    "activity": [
+      {
+        "id": 5,
+        "kind": "followup_outcome",
+        "created_at": "2026-12-02T21:15:50+00:00",
+        "detail": {
+          "experiment_id": 1,
+          "assumption_id": "A1",
+          "status": "completed",
+          "participants": 12,
+          "qualifying": 8,
+          "notes": "",
+          "decision": "undecided",
+          "provenance": "simulated",
+          "scorecard": {
+            "plan_sha256": "95d6c5439234032ad7478b9ac2cc4d2a76e338c7e785a0a2b0c056df6d3b6ed3",
+            "rows": [
+              {
+                "observation_id": "P01",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P02",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P03",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P04",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P05",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P06",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P07",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P08",
+                "met_criterion": true
+              },
+              {
+                "observation_id": "P09",
+                "met_criterion": false
+              },
+              {
+                "observation_id": "P10",
+                "met_criterion": false
+              },
+              {
+                "observation_id": "P11",
+                "met_criterion": false
+              },
+              {
+                "observation_id": "P12",
+                "met_criterion": false
+              }
+            ],
+            "participants": 12,
+            "qualifying": 8
+          },
+          "previous": null,
+          "previous_status": null,
+          "previous_decision": null,
+          "previous_provenance": null
+        }
+      },
+      {
+        "id": 4,
+        "kind": "suggestion_resolution",
+        "created_at": "2026-12-02T21:15:22+00:00",
+        "detail": {
+          "suggestion_id": 1,
+          "assumption_id": "A2",
+          "source_id": "S2",
+          "status": "applied",
+          "reason": "Saved as a separate follow-up test.",
+          "experiment_id": 1
+        }
+      },
+      {
+        "id": 3,
+        "kind": "followup_plan",
+        "created_at": "2026-12-02T21:15:22+00:00",
+        "detail": {
+          "assumption_id": "A1",
+          "experiment_id": 1
+        }
+      },
+      {
+        "id": 2,
+        "kind": "experiment_suggestion",
+        "created_at": "2026-12-02T21:15:22+00:00",
+        "detail": {
+          "suggestion_id": 1,
+          "assumption_id": "A2",
+          "source_id": "S2",
+          "action": "refine",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": 1,
+        "kind": "evidence_review",
+        "created_at": "2026-12-02T21:15:22+00:00",
+        "detail": {
+          "assumption_id": "A2",
+          "source_id": "S2",
+          "verdict": "accept",
+          "previous_verdict": null,
+          "note": "",
+          "previous_note": null,
+          "evidence_fit": "unassessed",
+          "previous_evidence_fit": null
+        }
+      }
+    ]
+  }
+}

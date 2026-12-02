@@ -2,6 +2,7 @@
 
 Private decisions use a separate temporary database for each browser session.
 The published case reads only the checked-in, public evidence artifact.
+Scorecard observations stay in the visitor workspace until they are exported.
 """
 
 from pathlib import Path
