@@ -543,11 +543,11 @@
 }
 
 .st-key-idea-form {
-  --id-field-fill: #bbc6ba;
-  --id-field-edge: #839384;
-  --id-field-ink: #1a2d28;
-  --id-field-muted: #42534b;
-  --id-field-focus: #345746;
+  --id-field-fill: #cfd0c4;
+  --id-field-edge: #8d9182;
+  --id-field-ink: #282d27;
+  --id-field-muted: #4a5148;
+  --id-field-focus: #505c4e;
 }
 .st-key-idea-form :is([data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"],
   [data-testid="stNumberInputContainer"], [data-baseweb="select"] > div:first-child) {
