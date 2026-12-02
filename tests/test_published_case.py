@@ -36,9 +36,13 @@ def test_case_view_exposes_evidence_plans_history_and_download_without_writing(m
         "from idea_diligence.published_case import show_published_case\nshow_published_case()"
     ).run()
     assert not view.exception
-    assert view.title[0].value == "Research Reproduction Triage"
-    assert any("No participants or experiment outcomes were recorded" in item.value for item in view.info)
-    assert any("A Binder repository can be built by a BinderHub" in item.value for item in view.markdown)
+    content = "\n".join(item.proto.body for item in view.get("html"))
+    assert '<h1 class="id-archive-title">Research Reproduction Triage</h1>' in content
+    assert "No participants or experiment outcomes were recorded" in content
+    assert "A Binder repository can be built by a BinderHub" in content
+    assert "Give both conditions the shareable environment when available" in content
+    assert "Decision threshold preserved" in content
+    assert "at least 8 of 12" in content
     assert [item.label for item in view.expander] == [
         "Compare complete plans and decision rules", "Inspect the run history",
     ]

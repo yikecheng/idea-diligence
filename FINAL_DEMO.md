@@ -4,13 +4,13 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 ## 0:00–0:25 · The problem
 
-**Screen** — Workspace home.
+**Screen** — Workspace home. Point to **Recorded decision**. It shows the public source and the experiment change you are about to replay.
 
 “Hi, I’m Yike. I kept brainstorming startup ideas and finding out someone was already building them. I’d find the competitors and still wonder what to do next. So I built Idea Diligence to turn what you find into a test you can actually run.”
 
 ## 0:25–1:05 · Evidence behind a decision
 
-**Clicks** — **Open Research Reproduction Triage demo** → stay in **Overview**. In **Review the next decision**, the Binder passage should be selected. Point to **Current research priority**, **Active experiment**, and the Binder quote. Click **Confirm evidence**. Leave the optional review details closed.
+**Clicks** — **Open Research Reproduction Triage demo** → stay in **Overview**. In **Review the next decision**, the Binder passage should be selected. Point to the Binder quote and **Decision rule** under the current test. Click **Confirm evidence**. Leave the optional review details closed.
 
 “When the code from a paper fails, could a report help researchers figure out what to do next? We thought shareable execution might stand out. This quote shows that Binder already lets people share a runnable repository. So the question I still want to test is whether the report helps researchers troubleshoot.”
 
@@ -28,7 +28,7 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 ## 2:25–3:15 · Engineering and the record
 
-**Clicks** — Open **Run trace**. Point to the evidence review, suggestion, and resolution events and to **Download run record (JSON)**. Then click **Published case** in the sidebar. Show the original and adopted comparison and the downloadable record.
+**Clicks** — Open **Run trace**. Point to the evidence review, suggestion, and resolution events and to **Download run record (JSON)**. Then click **Published case** in the sidebar. Show **What changed in the experiment**, **Decision threshold preserved**, and **Download published case (JSON)**.
 
 “The review and the adoption are two separate saves. The original plan stays available and the history tells you why the next one changed. This demo uses a curated case, so it makes zero model calls. The published case is the record of an earlier browser rehearsal. It shows the original plan, the quote, the follow-up, and the steps that got us there.”
 

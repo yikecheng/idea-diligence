@@ -1,6 +1,8 @@
 """Display a public, read-only record of the Binder browser rehearsal."""
 
+from collections.abc import Iterable
 from hashlib import sha256
+from html import escape
 import json
 from pathlib import Path
 
@@ -55,40 +57,83 @@ def show_published_case() -> None:
     challenged = baseline["challenged_assumption"]
 
     st.caption("Published case · Read-only · Recorded browser rehearsal")
-    st.title(record["title"])
-    st.markdown(
-        "Binder already offered a way to share runnable environments. "
-        "The experiment was refined to give both groups that capability and measure what the failure report adds."
-    )
-    st.info("Fictional founder brief and a real public source. The rehearsal saved a plan. No participants or experiment outcomes were recorded.")
+    st.html(f"""
+        <header class="id-archive-intro">
+          <h1 class="id-archive-title">{escape(record['title'])}</h1>
+          <p class="id-archive-deck">Binder documents a way to share runnable environments.
+            The revised experiment gives both groups that capability when available, so it can
+            measure what the failure report adds.</p>
+          <dl class="id-archive-facts">
+            <div class="id-archive-fact"><dt>Evidence reviewed</dt><dd>{escape(evidence['id'])} · Binder</dd></div>
+            <div class="id-archive-fact"><dt>Rehearsal decision</dt><dd>Adopted follow-up {decision['followup_id']}</dd></div>
+            <div class="id-archive-fact"><dt>Experiment status</dt><dd>{escape(decision['experiment_status'].title())}</dd></div>
+          </dl>
+          <p class="id-archive-scope">Fictional founder brief and real public evidence.
+            No participants or experiment outcomes were recorded.</p>
+        </header>
+    """)
+    with st.container(key="published-case-actions", horizontal=True, gap="small"):
+        st.download_button(
+            "Download published case (JSON)",
+            data=json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+            file_name="idea-diligence-binder-case.json",
+            mime="application/json",
+            on_click="ignore",
+        )
+        st.link_button(
+            "View the recorded build",
+            "https://github.com/yikecheng/idea-diligence/commit/" + provenance["deployed_revision"],
+        )
 
-    st.subheader("The decision before research")
-    st.markdown(plain(baseline["brief"]["problem"]))
-    st.markdown(f"**{target['id']} · Test question**")
-    st.markdown(plain(target["statement"]))
-    st.markdown(f"**{challenged['id']} · Assumption challenged by the source**")
-    st.markdown(plain(challenged["statement"]))
-
-    with st.container(border=True):
-        st.subheader("Evidence accepted in the rehearsal")
-        st.caption(f"{evidence['id']} · {evidence['title']} · Linked to {evidence['assumption_id']}")
-        st.markdown("> " + plain(evidence["passage"]))
-        st.markdown(plain(evidence["link_reason"]))
-        st.caption("The quote documents an existing capability. The value of the proposed report remains an open question.")
+    st.html(f"""
+        <section class="id-archive-brief" aria-labelledby="archive-brief-heading">
+          <h2 id="archive-brief-heading">The decision before research</h2>
+          <p>{escape(baseline['brief']['problem'])}</p>
+          <div class="id-archive-clause">
+            <strong class="id-archive-label">{escape(target['id'])} · Test question</strong>
+            <p>{escape(target['statement'])}</p>
+          </div>
+          <div class="id-archive-clause">
+            <strong class="id-archive-label">{escape(challenged['id'])} · Assumption challenged by the source</strong>
+            <p>{escape(challenged['statement'])}</p>
+          </div>
+        </section>
+    """)
+    with st.container(key="published-case-source"):
+        st.html(f"""
+            <section class="id-archive-evidence" aria-labelledby="archive-evidence-heading">
+              <h2 id="archive-evidence-heading">Evidence accepted in the rehearsal</h2>
+              <p class="id-archive-label">{escape(evidence['id'])} · {escape(evidence['title'])}
+                · Linked to {escape(evidence['assumption_id'])} · {escape(evidence['retrieved_at'])}</p>
+              <blockquote class="id-archive-quote">{escape(evidence['passage'])}</blockquote>
+              <p>{escape(evidence['link_reason'])} The report’s value to researchers remains an open question.</p>
+            </section>
+        """)
         st.link_button("Read the Binder documentation", evidence["url"])
 
     st.subheader("What changed in the experiment")
-    before, after = st.columns(2, gap="medium")
-    with before:
-        st.markdown("**Original comparison**")
-        st.markdown("Researchers choose a next action with a failure report or with raw logs and setup notes.")
-    with after:
-        st.markdown("**Adopted follow-up**")
-        st.markdown("Give both conditions the shareable environment when available. Vary whether researchers receive the failure report.")
-    st.markdown(plain(decision["reason"]))
-    st.caption(f"Rehearsal decision · Saved as follow-up {decision['followup_id']} · Experiment status · Planned")
+    st.html("""
+        <div class="id-archive-compare">
+          <article class="id-archive-plan id-archive-plan-original">
+            <h3>Original comparison</h3>
+            <p>Researchers choose a next action with a failure report or with raw logs and setup notes.</p>
+          </article>
+          <article class="id-archive-plan id-archive-plan-adopted">
+            <h3>Adopted follow-up</h3>
+            <p><strong>Give both conditions the shareable environment when available.</strong>
+              Vary whether researchers receive the failure report.</p>
+          </article>
+        </div>
+    """)
+    if adopted["threshold"] == original["threshold"]:
+        st.html(f"""
+            <aside class="id-archive-threshold">
+              <strong>Decision threshold preserved</strong><p>{escape(adopted['threshold'])}</p>
+            </aside>
+        """)
 
     with st.expander("Compare complete plans and decision rules"):
+        st.markdown(plain(decision["reason"]))
         first, second = st.columns(2, gap="medium")
         with first:
             _show_plan("Original", original)
@@ -96,29 +141,30 @@ def show_published_case() -> None:
             _show_plan("Adopted", adopted)
 
     with st.expander("Inspect the run history"):
-        st.markdown("**Local rehearsal export**")
-        for event in record["history"]["local_browser_events"]:
-            st.markdown(f"- {plain(event['created_at'])} · {plain(HISTORY_LABELS[event['kind']])}")
+        local = record["history"]["local_browser_events"]
         hosted = record["history"]["hosted_browser_check"]
-        st.markdown("**Separate hosted browser check**")
-        for event in hosted["events"]:
-            st.markdown(f"- {plain(event['at_utc'])} · {plain(event['observation'])}")
-        st.caption("Both plans and the run-record download were visible on the deployed app.")
+        _show_events("Local rehearsal export", (
+            (event["created_at"], HISTORY_LABELS[event["kind"]]) for event in local
+        ))
+        _show_events("Separate hosted browser check", (
+            (event["at_utc"], event["observation"]) for event in hosted["events"]
+        ))
+        if hosted["original_and_followup_visible"] and hosted["export_control_visible"]:
+            st.caption("Both plans and the run-record download were visible on the deployed app.")
         st.caption(f"Hosted check · {hosted['observed_at_utc']} · Recorded policy · {decision['policy_version']}")
         st.caption(f"Model calls · {provenance['model_calls']} · Search calls · {provenance['search_calls']}")
-        st.link_button(
-            "View the recorded build",
-            "https://github.com/yikecheng/idea-diligence/commit/" + provenance["deployed_revision"],
-        )
         st.code(record["integrity"]["payload_sha256"], language=None)
         st.caption("SHA-256 of the published case payload. The download includes verification details.")
 
-    st.download_button(
-        "Download published case (JSON)",
-        data=json.dumps(record, ensure_ascii=False, indent=2) + "\n",
-        file_name="idea-diligence-binder-case.json",
-        mime="application/json",
+
+def _show_events(heading: str, events: Iterable[tuple[str, str]]) -> None:
+    import streamlit as st
+
+    rows = "".join(
+        f'<li class="id-archive-event"><span>{escape(action)}</span><time>{escape(timestamp)}</time></li>'
+        for timestamp, action in events
     )
+    st.html(f'<h3>{escape(heading)}</h3><ol class="id-archive-history">{rows}</ol>')
 
 
 def _show_plan(heading: str, plan: dict) -> None:

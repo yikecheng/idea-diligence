@@ -117,7 +117,7 @@ def sidebar() -> None:
     with st.sidebar:
         st.html("""
           <div class="id-brand"><span class="id-logo" aria-hidden="true">◈</span>
-            <div><strong>Idea Diligence</strong><small>Founder workspace</small></div>
+            <div><strong>Idea Diligence</strong><small>Decision workspace</small></div>
           </div>""")
         st.button("Workspace home", width="stretch", on_click=change_page, args=("home",))
         st.button("New idea", width="stretch", on_click=change_page, args=("brief",))
@@ -147,26 +147,45 @@ def sidebar() -> None:
 
 def home() -> None:
     st.html("""
-      <div class="id-hero">
-        <div class="id-hero-content">
+      <section class="id-landing">
+        <div class="id-landing-copy">
+          <p class="id-eyebrow">Founder research workspace</p>
           <h1>Know what to test<br>before you build.</h1>
-          <p>Turn a startup idea into the assumptions that matter, the evidence behind them,
-          and a test that can change your decision.</p>
+          <p>Review the evidence behind your riskiest assumption, then choose an experiment that could change your mind.</p>
         </div>
-        <div class="id-glyph" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
-      </div>""")
+        <aside class="id-landing-specimen" aria-label="Example decision from the published Binder case">
+          <div class="id-specimen-header"><span>Recorded decision</span><span>Binder case</span></div>
+          <div class="id-specimen-row">
+            <span class="id-specimen-label">Evidence</span>
+            <strong>Shareable execution already exists.</strong>
+            <p>Binder documents a shareable link to a runnable repository.</p>
+          </div>
+          <div class="id-specimen-row">
+            <span class="id-specimen-label">Adopted follow-up</span>
+            <strong>Hold the environment constant.</strong>
+            <p>Use the same execution capability in both groups when available and vary access to the failure report.</p>
+          </div>
+          <div class="id-specimen-footer">Curated browser rehearsal · Experiment planned</div>
+        </aside>
+      </section>""")
     demos = {case["slug"]: case for case in list_demo_cases()}
     live_demo = demos.pop("repro-triage")
-    left, right = st.columns([1.15, 1], gap="medium")
-    with left, st.container(border=True):
+    left, right = st.columns([1, 1], gap="medium")
+    with left, st.container(border=True, key="landing-primary"):
         st.markdown("### Try a decision")
-        st.markdown("Check a cited passage, then decide whether to change a researcher's next test.")
+        st.markdown("Review the source yourself and decide whether to adopt the suggested change.")
         if st.button(f'Open {live_demo["title"]} demo', key=live_demo["slug"], type="primary", width="stretch"):
             finish_run(load_demo_brief(live_demo["slug"]), "demo", demo_slug=live_demo["slug"])
-    with right, st.container(border=True):
+    with right, st.container(border=True, key="landing-secondary"):
         st.markdown("### Inspect a recorded decision")
-        st.markdown("See the original plan, the evidence review, the adopted follow-up, and the run record.")
+        st.markdown("Compare the saved plans and download the evidence and review history.")
         st.button("View published case", width="stretch", on_click=change_page, args=("published",))
+    st.html("""
+      <dl class="id-proof">
+        <div><dt>Source</dt><dd><a href="https://mybinder.readthedocs.io/en/latest/introduction.html">Binder documentation</a></dd></div>
+        <div><dt>Demo access</dt><dd>No account or API key needed</dd></div>
+        <div><dt>Reproduce the decision</dt><dd><a href="https://github.com/yikecheng/idea-diligence/blob/pitch-workspace/docs/PUBLISHED_BINDER_CASE.md">Verification instructions</a></dd></div>
+      </dl>""")
     with st.expander("More practice cases"):
         for case in demos.values():
             st.markdown(f"**{plain(case['title'])}**")
@@ -218,12 +237,12 @@ def show_overview(report: dict, assumptions: list[dict], workspace: dict, run_id
             <small>CURRENT RESEARCH PRIORITY</small>
             <h2>{h(statement)}</h2>
             <p>{h(focus)}</p>
-            </div><div class="id-brief-side">
+            </div><div class="id-brief-side id-active">
             <small>ACTIVE EXPERIMENT</small><strong>{h(experiment['title']) if experiment else "Awaiting plan"}</strong>
             <span>{h(plan_status)}</span>
           </div></div>""")
     if run_id is not None and assumptions:
-        show_decision_review(report, assumptions, workspace, run_id)
+        show_decision_review(report, assumptions, workspace, run_id, experiment)
     left, right = st.columns([1.65, 1], gap="large")
     with left:
         st.subheader("Assumption map")
@@ -274,12 +293,16 @@ def source_passage(source: dict) -> None:
         st.caption(source["passage"])
     else:
         st.html(f'<blockquote class="id-source-quote">{h(source["passage"])}</blockquote>')
-    st.caption(f'{source["id"]} · {source["kind"].replace("_", " ").capitalize()} · {source["retrieved_at"]}')
+    link = urlsplit(source["url"])
+    origin_label = (link.hostname or "").removeprefix("www.")
+    metadata = " · ".join(filter(None, (origin_label, source["id"],
+                         source["kind"].replace("_", " ").capitalize(), source["retrieved_at"])))
+    st.html(f'<p class="id-evidence-meta">{h(metadata)}</p>')
     if origin := source.get("discovery_origin"):
         label = "Page excerpt retrieved" if origin["passage_origin"] == "publisher_fetch" else "Passage supplied after opening the page"
         round_label = "Search during intake" if origin["search_round"] == "intake" else f'Search round {origin["search_round"]}'
         st.caption(f'{round_label} · {origin["provider"]} · {label}')
-    if urlsplit(source["url"]).scheme in ("https", "http"):
+    if link.scheme in ("https", "http"):
         st.link_button("Open original source", source["url"])
 
 
@@ -297,7 +320,9 @@ def save_and_refresh(operation, *args, **kwargs) -> None:
 
 def show_experiment_suggestion(item: dict, run_id: int, location: str, *, compact: bool = False) -> None:
     evidence = item["evidence"]
-    with st.container(border=True):
+    with st.container(border=True, key=f"decision-pane-{location}-{run_id}-{item['id']}"):
+        if compact:
+            st.html('<p class="id-eyebrow">Recommendation</p>')
         st.markdown(f"#### {SUGGESTION_ACTIONS[item['action']]}")
         st.caption(f"Suggestion {item['id']} · {SUGGESTION_STATUSES[item['status']]}")
         if label := KEEP_LABELS.get(item.get("reason_code")):
@@ -318,13 +343,13 @@ def show_experiment_suggestion(item: dict, run_id: int, location: str, *, compac
             field_name = CHANGE_FIELDS[field]
             if compact and field == "procedure" and after.endswith(f"\n\n{before}"):
                 added = after.removesuffix(f"\n\n{before}")
+                if passage := evidence.get("passage"):
+                    added = added.replace(f' “{passage}”', "", 1)
                 st.markdown("**Add to the procedure**")
-                st.markdown(plain(added))
+                st.html(f'<div class="id-protocol"><p>{h(added)}</p></div>')
                 with st.expander("Compare the full procedure"):
-                    st.caption("Current")
-                    st.markdown(plain(before))
-                    st.caption("Suggested")
-                    st.markdown(plain(after))
+                    st.html(f'<div class="id-compare"><div><small>Current</small><p>{h(before)}</p></div>'
+                            f'<div><small>Suggested</small><p>{h(after)}</p></div></div>')
             elif compact:
                 st.markdown(f"**{field_name}**")
                 st.caption("Current")
@@ -375,7 +400,8 @@ def evidence_review_fields(review: dict | None, suggestion: dict | None) -> dict
             "participant_limit": participant_limit}
 
 
-def show_decision_review(report: dict, assumptions: list[dict], workspace: dict, run_id: int) -> None:
+def show_decision_review(report: dict, assumptions: list[dict], workspace: dict, run_id: int,
+                         experiment: dict | None) -> None:
     sources = {row["id"]: row for row in report["sources"]}
     by_assumption = {row["id"]: row for row in assumptions}
     links = {(row["assumption_id"], row["source_id"]): row for row in report["links"]
@@ -399,7 +425,8 @@ def show_decision_review(report: dict, assumptions: list[dict], workspace: dict,
         pair in reviews, sources[pair[1]]["kind"] != "page_excerpt", links[pair]["stance"] != "challenges",
         -by_assumption[pair[0]]["current_risk"],
     ))
-    st.subheader("Review the next decision")
+    st.html("""<div class="id-section-lead"><h2>Review the next decision</h2>
+      <p>Read the source, then decide what it changes about the test.</p></div>""")
     key = f"decision-source-{run_id}"
     if st.session_state.get(key) not in links:
         st.session_state[key] = ranked[0]
@@ -409,7 +436,8 @@ def show_decision_review(report: dict, assumptions: list[dict], workspace: dict,
     row, source, link = by_assumption[aid], sources[sid], links[selection]
     review, suggestion = reviews.get(selection), suggestions.get(selection)
     proof, decision = st.columns([1, 1], gap="large")
-    with proof, st.container(border=True):
+    with proof, st.container(border=True, key=f"evidence-pane-{run_id}-{aid}-{sid}"):
+        st.html('<p class="id-eyebrow">Source evidence</p>')
         st.markdown(f'#### {plain(source["title"])}')
         status = REVIEW[review["verdict"]] if review else "Awaiting review"
         label = f'{aid} · {row["category"].title()}'
@@ -434,10 +462,14 @@ def show_decision_review(report: dict, assumptions: list[dict], workspace: dict,
         if suggestion and review and review["verdict"] == "accept":
             show_experiment_suggestion(suggestion, run_id, "overview", compact=True)
         else:
-            with st.container(border=True):
+            with st.container(border=True, key=f"decision-pane-initial-{run_id}"):
+                st.html('<p class="id-eyebrow">Current test</p>')
                 st.markdown("#### Experiment recommendation")
                 st.markdown("Confirm the passage on the left to see whether it changes the current test.")
-                st.caption("Any change requires your approval.")
+                if experiment:
+                    st.html(f'<div class="id-protocol"><dl><div><dt>Measures</dt><dd>{h(experiment["metric"])}</dd></div>'
+                            f'<div><dt>Decision rule</dt><dd>{h(experiment["threshold"])}</dd></div></dl></div>')
+                st.caption("You choose whether to save a new plan.")
         st.button("View experiment plans", key=f"decision-experiment-{run_id}", on_click=change_section,
                   args=(run_id, "Experiment"))
 
@@ -715,8 +747,9 @@ def analysis_page(report: dict, run_id: int | None) -> None:
     if unlinked := len(report["sources"]) - len(linked_ids):
         counts.append(count_label(unlinked, "research lead"))
     counts.append(count_label(len(workspace["reviews"]), "evidence review"))
-    st.html(f'<div class="id-case-head"><div class="id-row-meta">{pill(mode)}'
-            f'{pill(report["status"].title(), report["status"])}</div>'
+    stage = "Replay ready" if report["mode"] == "demo" else report["status"].title()
+    st.html(f'<div class="id-case-head id-workspace-title"><div class="id-row-meta">{pill(mode)}'
+            f'{pill(stage, report["status"])}</div>'
             f'<h1>{h(report["brief"]["title"])}</h1>'
             f'<p>{h(" · ".join(counts))}</p></div>')
     if report["status"] == "partial":

@@ -1,4 +1,4 @@
-"""Run the public workspace, including the published Binder case.
+"""Run the final demo workspace and the public Binder decision record.
 
 Private decisions use a separate temporary database for each browser session.
 The published case reads only the checked-in, public evidence artifact.
