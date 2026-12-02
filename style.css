@@ -32,7 +32,6 @@
   border-right: 1px solid var(--id-rule);
 }
 [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 2.1rem; }
-[data-testid="stToolbar"] { display: none; }
 [data-testid="stMarkdownContainer"] a:not([href^="#"]) {
   color: var(--id-accent);
   text-underline-offset: .18em;
