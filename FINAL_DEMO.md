@@ -4,7 +4,7 @@ Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home
 
 ## 0:00–0:25 · The problem
 
-**Screen** — Workspace home. Point to **Recorded decision**. It shows the public source and the experiment change you are about to replay.
+**Screen** — Workspace home. Point to **Research Reproduction Triage** under **Explore a case**. This is the case you are about to open.
 
 “Hi, I’m Yike. I kept brainstorming startup ideas and finding out someone was already building them. I’d find the competitors and still wonder what to do next. So I built Idea Diligence to turn what you find into a test you can actually run.”
 

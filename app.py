@@ -122,13 +122,13 @@ def sidebar(screen: str) -> None:
             <div><strong>Idea Diligence</strong><small>Decision workspace</small></div>
           </div>""")
         destinations = (
-            ("Workspace home", "home", ":material/space_dashboard:"),
-            ("New idea", "brief", ":material/add:"),
-            ("Published case", "published", ":material/fact_check:"),
-            ("Evaluation lab", "evaluation", ":material/science:"),
+            ("Workspace home", "home"),
+            ("New idea", "brief"),
+            ("Published case", "published"),
+            ("Evaluation lab", "evaluation"),
         )
-        for label, page, icon in destinations:
-            st.button(label, key=f"navigate-{page}", icon=icon, width="stretch",
+        for label, page in destinations:
+            st.button(label, key=f"navigate-{page}", width="stretch",
                       type="primary" if screen == page else "secondary", on_click=change_page, args=(page,))
         st.divider()
         st.markdown("**Saved analyses**")
@@ -153,55 +153,31 @@ def sidebar(screen: str) -> None:
 
 
 def home() -> None:
-    demos = {case["slug"]: case for case in list_demo_cases()}
-    live_demo = demos.pop("repro-triage")
+    featured = "repro-triage"
+    demos = sorted(list_demo_cases(), key=lambda case: case["slug"] != featured)
     with st.container(key="launch"):
-        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
-        with left:
-            st.html("""
-              <section class="id-launch-copy">
-                <p class="id-eyebrow">Founder research workspace</p>
-                <h1>Know what to test <span>before you build.</span></h1>
-                <p>Review what the market already offers and turn your biggest unknown into an experiment your team can run.</p>
-              </section>""")
-            with st.container(horizontal=True, key="launch-actions"):
-                if st.button(f'Open {live_demo["title"]} demo', key=live_demo["slug"], type="primary",
-                             icon=":material/arrow_forward:"):
-                    finish_run(load_demo_brief(live_demo["slug"]), "demo", demo_slug=live_demo["slug"])
-                st.button("View published case", on_click=change_page, args=("published",))
-            st.caption("No account or API key needed to try a case.")
-        with right:
-            st.html("""
-              <aside class="id-landing-specimen" aria-label="Example decision from the published Binder case">
-                <div class="id-specimen-header"><span>Recorded decision</span><span>Binder case</span></div>
-                <div class="id-specimen-row id-specimen-evidence">
-                  <span class="id-specimen-label">Source evidence</span>
-                  <strong>Binder already offers shareable execution.</strong>
-                </div>
-                <div class="id-specimen-row id-specimen-decision">
-                  <span class="id-specimen-label">Protocol update</span>
-                  <strong>Hold the execution environment constant.</strong>
-                  <p>Vary access to the failure report so the test measures what it adds.</p>
-                </div>
-                <div class="id-specimen-footer">
-                  <span>Rehearsal · Test planned</span>
-                  <a href="https://mybinder.readthedocs.io/en/latest/introduction.html">Read Binder docs</a>
-                </div>
-              </aside>""")
-    st.html("""
-      <ol class="id-flow" aria-label="How Idea Diligence works">
-        <li><span class="id-flow-step" aria-hidden="true">01</span><div><strong>Map the risks</strong><p>Rank what needs to be true.</p></div></li>
-        <li><span class="id-flow-step" aria-hidden="true">02</span><div><strong>Review the evidence</strong><p>Trace a claim back to its source.</p></div></li>
-        <li><span class="id-flow-step" aria-hidden="true">03</span><div><strong>Run the next test</strong><p>Share the protocol and record results.</p></div></li>
-      </ol>""")
-    with st.container(key="practice-cases"):
-        st.subheader("Explore another case")
-        for column, case in zip(st.columns(len(demos), gap="medium"), demos.values()):
-            with column, st.container(border=True, key=f'practice-case-{case["slug"]}'):
-                st.markdown(f"#### {plain(case['title'])}")
-                st.caption(case["description"])
-                if st.button(f'Open {case["title"]} demo', key=case["slug"], icon=":material/arrow_forward:"):
-                    finish_run(load_demo_brief(case["slug"]), "demo", demo_slug=case["slug"])
+        st.html("""
+          <section class="id-launch-copy">
+            <h1>Know what to test<br>before you build.</h1>
+            <p>Turn a startup idea into the assumptions that matter, the evidence behind them,
+            and a test that can change your decision.</p>
+          </section>
+          <div class="id-launch-motif" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+        """)
+    with st.container(key="case-gallery"):
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
+                          key="case-gallery-header"):
+            st.subheader("Explore a case")
+            st.button("View published case", on_click=change_page, args=("published",))
+        st.caption("Try a sample with public source excerpts. No account or API key needed.")
+        for column, case in zip(st.columns(len(demos), gap="small"), demos):
+            slug = case["slug"]
+            with column, st.container(border=True, height="stretch", key=f"gallery-case-{slug}"):
+                st.markdown(f"### {plain(case['title'])}")
+                st.markdown(plain(case["description"]))
+                if st.button(f'Open {case["title"]} demo', key=slug, width="stretch",
+                             type="primary" if slug == featured else "secondary"):
+                    finish_run(load_demo_brief(slug), "demo", demo_slug=slug)
 
 
 def edit_priority(assumptions: list[dict], run_id: int) -> None:

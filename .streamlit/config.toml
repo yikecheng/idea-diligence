@@ -1,19 +1,19 @@
 [theme]
 base = "dark"
-primaryColor = "#BDDC77"
-backgroundColor = "#081522"
-secondaryBackgroundColor = "#12323B"
-textColor = "#EDF5F9"
+primaryColor = "#AFC7B0"
+backgroundColor = "#112029"
+secondaryBackgroundColor = "#203B3D"
+textColor = "#E5EEED"
 font = "sans serif"
-linkColor = "#8CDBEC"
-codeBackgroundColor = "#0B1C2C"
-borderColor = "#658699"
+linkColor = "#ABD3CB"
+codeBackgroundColor = "#15272F"
+borderColor = "#6B878A"
 showWidgetBorder = true
 showSidebarBorder = true
 
 [theme.sidebar]
-backgroundColor = "#0C1C2C"
-secondaryBackgroundColor = "#12323B"
+backgroundColor = "#14252D"
+secondaryBackgroundColor = "#203B3D"
 
 [client]
 toolbarMode = "minimal"
