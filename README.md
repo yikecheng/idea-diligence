@@ -17,7 +17,7 @@ python -m pip install -r requirements.txt
 streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open the local URL printed by Streamlit. Choose **Open Research Reproduction Triage demo**. In **Overview**, review Binder's original passage, click **Confirm evidence**, and compare the proposed change. **Use suggested follow-up** saves it and updates **Active experiment**. **View experiment plans** shows the original and the follow-up. The audio briefing and return deadline examples are under **More practice cases**. These examples use curated public excerpts without provider requests.
+Open the local URL printed by Streamlit. Choose **Open Research Reproduction Triage demo**. In **Overview**, review Binder's original passage, click **Confirm evidence**, and compare the proposed change. **Use suggested follow-up** saves it and updates **Active experiment**. **View experiment plans** shows the original and the follow-up. The audio briefing and return deadline examples appear under **Explore another case**. These examples use curated public excerpts without provider requests.
 
 **View published case** opens a read-only record of the Binder browser rehearsal. It includes the public source, exact original and adopted plans, chronological history, and a JSON download. The founder brief is fictional and the case records plan adoption. [Verify and replay the published case](docs/PUBLISHED_BINDER_CASE.md)
 

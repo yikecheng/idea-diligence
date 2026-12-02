@@ -115,16 +115,21 @@ def persist_analysis(report: dict) -> None:
     st.rerun()
 
 
-def sidebar() -> None:
+def sidebar(screen: str) -> None:
     with st.sidebar:
         st.html("""
           <div class="id-brand"><span class="id-logo" aria-hidden="true">◈</span>
             <div><strong>Idea Diligence</strong><small>Decision workspace</small></div>
           </div>""")
-        st.button("Workspace home", width="stretch", on_click=change_page, args=("home",))
-        st.button("New idea", width="stretch", on_click=change_page, args=("brief",))
-        st.button("Published case", width="stretch", on_click=change_page, args=("published",))
-        st.button("Evaluation lab", width="stretch", on_click=change_page, args=("evaluation",))
+        destinations = (
+            ("Workspace home", "home", ":material/space_dashboard:"),
+            ("New idea", "brief", ":material/add:"),
+            ("Published case", "published", ":material/fact_check:"),
+            ("Evaluation lab", "evaluation", ":material/science:"),
+        )
+        for label, page, icon in destinations:
+            st.button(label, key=f"navigate-{page}", icon=icon, width="stretch",
+                      type="primary" if screen == page else "secondary", on_click=change_page, args=(page,))
         st.divider()
         st.markdown("**Saved analyses**")
         try:
@@ -148,54 +153,55 @@ def sidebar() -> None:
 
 
 def home() -> None:
-    st.html("""
-      <section class="id-landing">
-        <div class="id-landing-copy">
-          <p class="id-eyebrow">Founder research workspace</p>
-          <h1>Know what to test<br>before you build.</h1>
-          <p>Review the evidence behind your riskiest assumption, then choose an experiment that could change your mind.</p>
-        </div>
-        <aside class="id-landing-specimen" aria-label="Example decision from the published Binder case">
-          <div class="id-specimen-header"><span>Recorded decision</span><span>Binder case</span></div>
-          <div class="id-specimen-row">
-            <span class="id-specimen-label">Evidence</span>
-            <strong>Shareable execution already exists.</strong>
-            <p>Binder documents a shareable link to a runnable repository.</p>
-          </div>
-          <div class="id-specimen-row">
-            <span class="id-specimen-label">Adopted follow-up</span>
-            <strong>Hold the environment constant.</strong>
-            <p>Use the same execution capability in both groups when available and vary access to the failure report.</p>
-          </div>
-          <div class="id-specimen-footer">Curated browser rehearsal · Experiment planned</div>
-        </aside>
-      </section>""")
     demos = {case["slug"]: case for case in list_demo_cases()}
     live_demo = demos.pop("repro-triage")
-    left, right = st.columns([1, 1], gap="medium")
-    with left, st.container(border=True, key="landing-primary"):
-        st.markdown("### Try a decision")
-        st.markdown("Review the source yourself and decide whether to adopt the suggested change.")
-        if st.button(f'Open {live_demo["title"]} demo', key=live_demo["slug"], type="primary", width="stretch"):
-            finish_run(load_demo_brief(live_demo["slug"]), "demo", demo_slug=live_demo["slug"])
-    with right, st.container(border=True, key="landing-secondary"):
-        st.markdown("### Inspect a recorded decision")
-        st.markdown("Compare the saved plans and download the evidence and review history.")
-        st.button("View published case", width="stretch", on_click=change_page, args=("published",))
+    with st.container(key="launch"):
+        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
+        with left:
+            st.html("""
+              <section class="id-launch-copy">
+                <p class="id-eyebrow">Founder research workspace</p>
+                <h1>Know what to test <span>before you build.</span></h1>
+                <p>Review what the market already offers and turn your biggest unknown into an experiment your team can run.</p>
+              </section>""")
+            with st.container(horizontal=True, key="launch-actions"):
+                if st.button(f'Open {live_demo["title"]} demo', key=live_demo["slug"], type="primary",
+                             icon=":material/arrow_forward:"):
+                    finish_run(load_demo_brief(live_demo["slug"]), "demo", demo_slug=live_demo["slug"])
+                st.button("View published case", on_click=change_page, args=("published",))
+            st.caption("No account or API key needed to try a case.")
+        with right:
+            st.html("""
+              <aside class="id-landing-specimen" aria-label="Example decision from the published Binder case">
+                <div class="id-specimen-header"><span>Recorded decision</span><span>Binder case</span></div>
+                <div class="id-specimen-row id-specimen-evidence">
+                  <span class="id-specimen-label">Source evidence</span>
+                  <strong>Binder already offers shareable execution.</strong>
+                </div>
+                <div class="id-specimen-row id-specimen-decision">
+                  <span class="id-specimen-label">Protocol update</span>
+                  <strong>Hold the execution environment constant.</strong>
+                  <p>Vary access to the failure report so the test measures what it adds.</p>
+                </div>
+                <div class="id-specimen-footer">
+                  <span>Rehearsal · Test planned</span>
+                  <a href="https://mybinder.readthedocs.io/en/latest/introduction.html">Read Binder docs</a>
+                </div>
+              </aside>""")
     st.html("""
-      <dl class="id-proof">
-        <div><dt>Source</dt><dd><a href="https://mybinder.readthedocs.io/en/latest/introduction.html">Binder documentation</a></dd></div>
-        <div><dt>Demo access</dt><dd>No account or API key needed</dd></div>
-        <div><dt>Reproduce the decision</dt><dd><a href="https://github.com/yikecheng/idea-diligence/blob/pitch-workspace/docs/PUBLISHED_BINDER_CASE.md">Verification instructions</a></dd></div>
-      </dl>""")
-    with st.expander("More practice cases"):
-        for case in demos.values():
-            st.markdown(f"**{plain(case['title'])}**")
-            st.caption(case["description"])
-            if st.button(f'Open {case["title"]} demo', key=case["slug"]):
-                finish_run(load_demo_brief(case["slug"]), "demo", demo_slug=case["slug"])
-    if is_visitor_demo():
-        st.caption("Demo work stays in this browser session. Export a record to keep it.")
+      <ol class="id-flow" aria-label="How Idea Diligence works">
+        <li><span class="id-flow-step" aria-hidden="true">01</span><div><strong>Map the risks</strong><p>Rank what needs to be true.</p></div></li>
+        <li><span class="id-flow-step" aria-hidden="true">02</span><div><strong>Review the evidence</strong><p>Trace a claim back to its source.</p></div></li>
+        <li><span class="id-flow-step" aria-hidden="true">03</span><div><strong>Run the next test</strong><p>Share the protocol and record results.</p></div></li>
+      </ol>""")
+    with st.container(key="practice-cases"):
+        st.subheader("Explore another case")
+        for column, case in zip(st.columns(len(demos), gap="medium"), demos.values()):
+            with column, st.container(border=True, key=f'practice-case-{case["slug"]}'):
+                st.markdown(f"#### {plain(case['title'])}")
+                st.caption(case["description"])
+                if st.button(f'Open {case["title"]} demo', key=case["slug"], icon=":material/arrow_forward:"):
+                    finish_run(load_demo_brief(case["slug"]), "demo", demo_slug=case["slug"])
 
 
 def edit_priority(assumptions: list[dict], run_id: int) -> None:
@@ -834,12 +840,12 @@ def analysis_page(report: dict, run_id: int | None) -> None:
 def main() -> None:
     st.set_page_config(page_title="Idea Diligence", page_icon="◈", layout="wide")
     st.html(Path(__file__).with_name("style.css").read_text(encoding="utf-8"))
-    sidebar()
-    if flash := st.session_state.pop("flash", None):
-        st.toast(flash)
     from idea_diligence.published_case import PUBLISHED_CASE_SLUG, show_published_case
 
     default_screen = "published" if st.query_params.get("case") == PUBLISHED_CASE_SLUG else "home"
+    sidebar(st.session_state.get("screen", default_screen))
+    if flash := st.session_state.pop("flash", None):
+        st.toast(flash)
     screen = st.session_state.get("screen", default_screen)
     if screen == "analysis" and (report := st.session_state.get("report")):
         analysis_page(report, st.session_state.get("run_id"))

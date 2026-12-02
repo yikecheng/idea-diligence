@@ -1,4 +1,4 @@
-"""Run the public decision workspace and the read-only Binder record.
+"""Serve the public founder workspace and the read-only Binder record.
 
 Private decisions use a separate temporary database for each browser session.
 The published case reads only the checked-in, public evidence artifact.
