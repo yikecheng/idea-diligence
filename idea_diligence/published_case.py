@@ -58,7 +58,7 @@ def show_published_case() -> None:
 
     st.caption("Published case · Read-only · Recorded browser rehearsal")
     st.html(f"""
-        <header class="id-archive-intro">
+        <header class="id-archive-header">
           <h1 class="id-archive-title">{escape(record['title'])}</h1>
           <p class="id-archive-deck">Binder documents a way to share runnable environments.
             The revised experiment gives both groups that capability when available, so it can
@@ -78,6 +78,58 @@ def show_published_case() -> None:
             No participants or experiment outcomes were recorded.</p>
         </header>
     """)
+    st.html(f"""
+        <div class="id-archive-body">
+          <section class="id-archive-context" aria-labelledby="archive-brief-heading">
+            <h2 id="archive-brief-heading">The decision before research</h2>
+            <p>{escape(baseline['brief']['problem'])}</p>
+            <div class="id-archive-clause">
+              <strong class="id-archive-label id-archive-label--decision">{escape(target['id'])} · Test question</strong>
+              <p>{escape(target['statement'])}</p>
+            </div>
+            <div class="id-archive-clause">
+              <strong class="id-archive-label id-archive-label--source">{escape(challenged['id'])} · Assumption challenged by the source</strong>
+              <p>{escape(challenged['statement'])}</p>
+            </div>
+          </section>
+          <section class="id-archive-evidence" aria-labelledby="archive-evidence-heading">
+            <h2 id="archive-evidence-heading">What Binder already offers</h2>
+            <p class="id-archive-label id-archive-label--source">{escape(evidence['id'])} · {escape(evidence['title'])}
+              · Linked to {escape(evidence['assumption_id'])} · {escape(evidence['retrieved_at'])}</p>
+            <blockquote class="id-archive-quote">{escape(evidence['passage'])}</blockquote>
+            <p>{escape(evidence['link_reason'])} The report’s value to researchers remains an open question.</p>
+            <a class="id-archive-source-link" href="{escape(evidence['url'], quote=True)}"
+              target="_blank" rel="noopener noreferrer">Read the Binder documentation</a>
+          </section>
+        </div>
+    """)
+
+    threshold = ""
+    if adopted["threshold"] == original["threshold"]:
+        threshold = f"""
+            <aside class="id-archive-threshold">
+              <strong class="id-archive-label id-archive-label--decision">Decision threshold preserved</strong>
+              <p>{escape(adopted['threshold'])}</p>
+            </aside>
+        """
+    st.html(f"""
+        <section class="id-archive-change" aria-labelledby="archive-change-heading">
+          <h2 id="archive-change-heading">What changed in the experiment</h2>
+          <div class="id-archive-compare">
+            <article class="id-archive-plan id-archive-plan--original">
+              <h3>Original comparison</h3>
+              <p>Researchers choose a next action with a failure report or with raw logs and setup notes.</p>
+            </article>
+            <article class="id-archive-plan id-archive-plan--adopted">
+              <h3>Adopted follow-up</h3>
+              <p><strong>Give both conditions the shareable environment when available.</strong>
+                Vary whether researchers receive the failure report.</p>
+            </article>
+            {threshold}
+          </div>
+        </section>
+    """)
+
     with st.container(key="published-case-actions", horizontal=True, gap="small"):
         st.download_button(
             "Download published case (JSON)",
@@ -90,54 +142,6 @@ def show_published_case() -> None:
             "View the recorded build",
             "https://github.com/yikecheng/idea-diligence/commit/" + provenance["deployed_revision"],
         )
-
-    st.html(f"""
-        <section class="id-archive-brief" aria-labelledby="archive-brief-heading">
-          <h2 id="archive-brief-heading">The decision before research</h2>
-          <p>{escape(baseline['brief']['problem'])}</p>
-          <div class="id-archive-clause id-archive-clause--decision">
-            <strong class="id-archive-label id-archive-label--decision">{escape(target['id'])} · Test question</strong>
-            <p>{escape(target['statement'])}</p>
-          </div>
-          <div class="id-archive-clause id-archive-clause--source">
-            <strong class="id-archive-label id-archive-label--source">{escape(challenged['id'])} · Assumption challenged by the source</strong>
-            <p>{escape(challenged['statement'])}</p>
-          </div>
-        </section>
-    """)
-    with st.container(key="published-case-source"):
-        st.html(f"""
-            <section class="id-archive-evidence" aria-labelledby="archive-evidence-heading">
-              <h2 id="archive-evidence-heading">Evidence accepted in the rehearsal</h2>
-              <p class="id-archive-label id-archive-label--source">{escape(evidence['id'])} · {escape(evidence['title'])}
-                · Linked to {escape(evidence['assumption_id'])} · {escape(evidence['retrieved_at'])}</p>
-              <blockquote class="id-archive-quote">{escape(evidence['passage'])}</blockquote>
-              <p>{escape(evidence['link_reason'])} The report’s value to researchers remains an open question.</p>
-            </section>
-        """)
-        st.link_button("Read the Binder documentation", evidence["url"])
-
-    st.subheader("What changed in the experiment")
-    st.html("""
-        <div class="id-archive-compare">
-          <article class="id-archive-plan id-archive-plan--original">
-            <h3>Original comparison</h3>
-            <p>Researchers choose a next action with a failure report or with raw logs and setup notes.</p>
-          </article>
-          <article class="id-archive-plan id-archive-plan--adopted">
-            <h3>Adopted follow-up</h3>
-            <p><strong>Give both conditions the shareable environment when available.</strong>
-              Vary whether researchers receive the failure report.</p>
-          </article>
-        </div>
-    """)
-    if adopted["threshold"] == original["threshold"]:
-        st.html(f"""
-            <aside class="id-archive-threshold">
-              <strong class="id-archive-label id-archive-label--decision">Decision threshold preserved</strong>
-              <p>{escape(adopted['threshold'])}</p>
-            </aside>
-        """)
 
     with st.expander("Compare complete plans and decision rules"):
         st.markdown(plain(decision["reason"]))

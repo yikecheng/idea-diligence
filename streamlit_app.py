@@ -1,4 +1,4 @@
-"""Serve the founder workspace, sample ideas, and public decision record.
+"""Serve the founder workspace and the public case study.
 
 Private decisions use a separate temporary database for each browser session.
 The published case reads only the checked-in, public evidence artifact.
