@@ -1,43 +1,22 @@
-# Idea Diligence final demo · 3:30
+# Final demonstration
 
-Open the [public app](https://idea-diligence.streamlit.app/) on **Workspace home** before you start recording. If Streamlit says the app is asleep, click **Yes, get this app back up!** and wait for **Open Research Reproduction Triage demo**. If the hosted build is still updating, run `python -m streamlit run streamlit_app.py --server.address 127.0.0.1` from the repository to record the same public workflow locally. Use a fresh session so the follow-up starts unsaved.
+[Watch the final presentation](https://youtu.be/-xXWxKefw3w) · [View the slides](docs/Idea-Diligence-Final-Slides.pdf) · [Open the live app](https://idea-diligence.streamlit.app/) · [Open the saved case](https://idea-diligence.streamlit.app/?case=binder)
 
-## 0:00–0:25 · The problem
+## Try the interactive Binder case
 
-**Screen** — Workspace home. Point to **Research Reproduction Triage** under **Explore a case**. This is the case you are about to open.
+1. From **Workspace home**, open **New idea** to see the idea brief and assumption inputs.
+2. Return to **Workspace home** and select **Open Research Reproduction Triage demo**. In **Overview**, scroll to **Review the next decision**.
+3. Find **Binder · Get started** and use **Open original source** to inspect the public documentation. Compare it with the displayed passage.
+4. Click **Confirm evidence**. The proposal makes a runnable setup available in both conditions when possible, so the experiment varies access to the failure report.
+5. Choose **Use suggested follow-up** to adopt the suggestion. The app saves the follow-up as a separate version. Open **View experiment plans** to inspect both, or **Run trace** to see the review and adoption events.
 
-“Hi, I’m Yike. I kept brainstorming startup ideas and finding out someone was already building them. I’d find the competitors and still wonder what to do next. So I built Idea Diligence to turn what you find into a test you can actually run.”
+The example demonstrates how a documented capability can change an experiment plan. The proposed experiment has no participant results. The read-only **Published case** includes the source, both protocols, the decision rule, the timeline, and a downloadable JSON record.
 
-## 0:25–1:05 · Evidence behind a decision
+## Inspect the implementation
 
-**Clicks** — **Open Research Reproduction Triage demo** → stay in **Overview**. In **Review the next decision**, the Binder passage should be selected. Point to the Binder quote and **Decision rule** under the current test. Click **Confirm evidence**. Leave the optional review details closed.
+- [Architecture](ARCHITECTURE.md) describes the GPT and Tavily research engine and Python validation.
+- [Experiment suggestion rules](idea_diligence/experiment_suggestions.py) produce a reviewable change from confirmed evidence.
+- [Storage](idea_diligence/storage.py) preserves versions and records what the founder chose.
+- [Validation](docs/FINAL_SUBMISSION_CHECKS.md) gives the local commands for the software checks, replay, and evaluation artifacts.
 
-“When the code from a paper fails, could a report help researchers figure out what to do next? We thought shareable execution might stand out. This quote shows that Binder already lets people share a runnable repository. So the question I still want to test is whether the report helps researchers troubleshoot.”
-
-## 1:05–1:52 · Show the revised test
-
-**Clicks** — On the right, point at **Refine the current experiment** and **Add to the procedure**. If there is time, open **Compare the full procedure**. Click **Use suggested follow-up** and point to **Active experiment · Follow-up 1**. **View experiment plans** opens the version menu. Both **Follow-up 1** and **Original** are available.
-
-“As soon as I confirm that source, the app tells me exactly what it would change. Binder already has shareable execution. So give both groups that capability and vary whether they get the failure report. That way, a faster answer is more likely to come from the report itself. The success rule stays the same. I can save this as the next test, and I can still pull up the original.”
-
-## 1:52–2:25 · Show a reason to keep the plan
-
-**Clicks** — Return to **Overview** if you opened **Experiment**. In **Evidence to review**, select **ReproScout · Project README · A1**. Click **Confirm evidence**. Point to **Keep the current experiment** and **More evidence needed**. The active follow-up stays the same.
-
-“I can also confirm a source and keep the plan. This page tells me that the product exists. I still need the comparison to know whether the report helps people choose the right next action. The reason stays visible next to the source.”
-
-## 2:25–3:15 · Engineering and the record
-
-**Clicks** — Open **Run trace**. Point to the evidence review, suggestion, and resolution events and to **Download run record (JSON)**. Then click **Published case** in the sidebar. Show **What changed in the experiment**, **Decision threshold preserved**, and **Download published case (JSON)**.
-
-“The review and the adoption are two separate saves. The original plan stays available and the history tells you why the next one changed. This demo uses a curated case, so it makes zero model calls. The published case is the record of an earlier browser rehearsal. It shows the original plan, the quote, the follow-up, and the steps that got us there.”
-
-## 3:15–3:30 · Handoff
-
-**Screen** — Stay on **Published case**.
-
-“The follow-up is ready to run. The next thing I want to learn is whether a real founder makes a better decision with this workflow.”
-
-**Optional for an extended live demo.** After saving the follow-up, open **View experiment plans → Share the experiment** to show the protocol and version-bound scorecard. “I can send these to someone on the team. When they send back the results, the app checks them against the rule we agreed on.” The recorded import uses simulated rows. [Browser rehearsal](docs/INVESTOR_REVIEW.md)
-
-The December 3 video is due by class. The repository is due by 6 p.m. Eastern. Test the video link as a signed-out viewer and submit the link alongside the repository through the class instructions. [Study protocol](docs/ONE_CASE_PROTOCOL.md)
+If Streamlit asks to wake the app, wait for **Workspace home**. The [local run instructions](README.md#run-locally) also reproduce the curated case without keys.
